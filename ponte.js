@@ -108,6 +108,174 @@
     onde.appendChild(b);
   }
 
+  // ---- ADM: o banco só aceita estas ações de quem está na tabela "admins". ----
+  const lerLocal = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+  const gravarLocal = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+  const milhoes = v => v.toLocaleString('pt-BR') + ' Ω';
+
+  // Entrega ao time o que o ADM enviou. Cada ação é marcada antes, para não repetir.
+  async function receber(uid) {
+    if (localStorage.getItem('sm-caixa2') === null) return false; // ainda não assumiu um time
+    const r = await sb.from('acoes').select('id,tipo,dados').eq('alvo', uid).is('aplicada', null).order('id');
+    let mudou = false;
+    for (const a of r.data || []) {
+      const m = await sb.from('acoes').update({ aplicada: new Date().toISOString() }).eq('id', a.id).is('aplicada', null).select('id');
+      if (!m.data?.length) continue;
+      let texto = '';
+      if (a.tipo === 'dinheiro') {
+        const v = Number(a.dados.valor) || 0;
+        gravarLocal('sm-caixa2', lerLocal('sm-caixa2', 0) + v);
+        texto = 'O ADM adicionou ' + milhoes(v) + ' ao seu caixa.';
+      } else {
+        const lista = lerLocal('sm-contratados', []), j = a.dados.jogador;
+        if (!Array.isArray(j)) continue;
+        const usados = [...Object.values(lerLocal('sm-elenco', {})).flat(), ...lista].map(x => x[0]);
+        let nome = String(j[0]), n = 2;
+        while (usados.includes(nome)) nome = j[0] + ' ' + n++;
+        lista.push([nome, ...j.slice(1)]);
+        gravarLocal('sm-contratados', lista);
+        texto = 'O ADM colocou ' + nome + ' (força ' + j[8] + ') no seu elenco.';
+      }
+      gravarLocal('sm-msgs', [[texto, new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }), false], ...lerLocal('sm-msgs', [])].slice(0, 50));
+      mudou = true;
+    }
+    return mudou;
+  }
+
+  function el(tag, texto, estilo) {
+    const e = document.createElement(tag);
+    if (texto) e.textContent = texto;
+    if (estilo) e.style.cssText = estilo;
+    return e;
+  }
+  const B = 'padding:10px 14px;margin:4px 6px 4px 0;border:0;border-radius:8px;background:#0b6b52;color:#fff;font:600 14px system-ui,sans-serif';
+  const PERIGO = B + ';background:#b3261e';
+  const C = 'display:block;box-sizing:border-box;width:100%;margin:4px 0 10px;padding:11px;border-radius:8px;border:1px solid #c3cbc7;background:#fff;color:#14251c;font:16px system-ui,sans-serif';
+
+  function campo(rotulo, entrada) {
+    const l = el('label', rotulo, 'display:block;color:#14251c');
+    entrada.style.cssText = C;
+    l.appendChild(entrada);
+    return l;
+  }
+  const entradaDe = (tipo, valor, attrs = {}) => Object.assign(el('input'), { type: tipo, value: valor, ...attrs });
+  const escolha = opcoes => { const s = el('select'); opcoes.forEach(([v, t]) => s.add(new Option(t, v))); return s; };
+
+  async function painel() {
+    document.getElementById('adm')?.remove();
+    const fundo = el('div', '', 'position:fixed;inset:0;z-index:9998;overflow:auto;background:#e9eeeb;color:#14251c;font:16px system-ui,sans-serif;text-align:left;padding:16px');
+    fundo.id = 'adm';
+    const caixa = el('div', '', 'max-width:420px;margin:0 auto');
+    const fechar = el('button', 'Fechar', B);
+    fechar.onclick = () => location.reload();
+    const aviso = el('p', 'Carregando…', 'position:sticky;top:0;margin:8px 0;padding:8px;border-radius:8px;background:#fff3c4;color:#14251c');
+    aviso.setAttribute('role', 'status');
+    const corpo = el('div');
+    caixa.append(el('h1', 'Painel ADM', 'margin:0 0 8px;font-size:26px;color:#14251c'), fechar, aviso, corpo);
+    fundo.appendChild(caixa);
+    document.body.appendChild(fundo);
+
+    const [rk, ban, mod] = await Promise.all([
+      sb.from('docs').select('id,data').eq('colecao', 'ranking'),
+      sb.from('banidos').select('uid,nome'),
+      sb.from('modelos').select('id,dados').order('id')
+    ]);
+    if (rk.error || ban.error || mod.error) { aviso.textContent = 'Não deu para carregar. Feche e tente de novo.'; return; }
+    aviso.textContent = 'O dinheiro e os jogadores chegam quando o dono do time abrir o jogo.';
+
+    async function enviar(pedido, certo) {
+      aviso.textContent = 'Enviando…';
+      const r = await pedido();
+      aviso.textContent = r.error ? 'Não deu certo. Tente de novo.' : certo;
+      return !r.error;
+    }
+    const cartao = titulo => {
+      const c = el('section', '', 'background:#fff;border-radius:10px;padding:14px;margin-bottom:12px');
+      c.appendChild(el('h2', titulo, 'margin:0 0 8px;font-size:18px;color:#14251c'));
+      corpo.appendChild(c);
+      return c;
+    };
+    const nomeDe = d => (d.data.time || 'Sem nome') + (d.data.presidente ? ' · ' + d.data.presidente : '');
+
+    corpo.appendChild(el('h2', 'Times dos jogadores', 'font-size:20px;color:#14251c'));
+    for (const t of rk.data) {
+      const c = cartao(nomeDe(t));
+      const dar = v => confirmar(() => enviar(() => sb.from('acoes').insert({ alvo: t.id, tipo: 'dinheiro', dados: { valor: v } }), milhoes(v) + ' enviados para ' + t.data.time + '.'));
+      const cem = el('button', '+100M', B);
+      cem.onclick = () => enviar(() => sb.from('acoes').insert({ alvo: t.id, tipo: 'dinheiro', dados: { valor: 1e8 } }), '100.000.000 Ω enviados para ' + t.data.time + '.');
+      const quanto = entradaDe('number', '200', { min: 1, max: 10000 });
+      const outro = el('button', 'Enviar valor', B);
+      outro.onclick = () => { const v = Math.round(Number(quanto.value) * 1e6); if (v > 0 && v <= 1e10) dar(v); else aviso.textContent = 'Digite de 1 a 10000 milhões.'; };
+      c.append(cem, campo('Outro valor, em milhões', quanto), outro);
+      if (t.id !== eu) {
+        const banir = el('button', 'Banir', PERIGO);
+        banir.onclick = () => confirmar(async () => {
+          if (!await enviar(() => sb.from('banidos').insert({ uid: t.id, nome: nomeDe(t) }), t.data.time + ' foi banido.')) return;
+          await sb.from('docs').delete().eq('uid', t.id);
+          painel();
+        }, banir, 'Toque de novo para banir');
+        c.appendChild(banir);
+      }
+    }
+    function confirmar(acao, botao, pergunta) {
+      if (!botao) return acao();
+      if (botao.dataset.certeza) return acao();
+      botao.dataset.certeza = '1';
+      botao.textContent = pergunta;
+    }
+
+    if (ban.data.length) {
+      const c = cartao('Banidos');
+      for (const b of ban.data) {
+        const volta = el('button', 'Desbanir ' + (b.nome || ''), B);
+        volta.onclick = async () => { if (await enviar(() => sb.from('banidos').delete().eq('uid', b.uid), 'Desbanido.')) painel(); };
+        c.appendChild(volta);
+      }
+    }
+
+    const novo = cartao('Criar jogador');
+    const nome = entradaDe('text', '', { maxLength: 30 }), forca = entradaDe('number', '80', { min: 1, max: 99 }), idade = entradaDe('number', '22', { min: 15, max: 45 }), pais = entradaDe('text', 'Brasil', { maxLength: 20 });
+    const pos = escolha(['Goleiro', 'Zagueiro', 'Lateral', 'Volante', 'Meia', 'Atacante'].map(p => [p, p]));
+    const criar = el('button', 'Criar jogador', B);
+    criar.onclick = async () => {
+      const f = Math.round(Number(forca.value)), i = Math.round(Number(idade.value)), n = nome.value.trim();
+      if (!n || !(f >= 1 && f <= 99) || !(i >= 15 && i <= 45)) { aviso.textContent = 'Preencha o nome, força de 1 a 99 e idade de 15 a 45.'; return; }
+      const jogador = [n, 1 + Math.floor(Math.random() * 98), pos.value, pais.value.trim() || 'Brasil', i, 4, f * f * f * 20, 0, f];
+      if (await enviar(() => sb.from('modelos').insert({ dados: { jogador } }), n + ' criado.')) painel();
+    };
+    novo.append(campo('Nome', nome), campo('Posição', pos), campo('Força (1 a 99)', forca), campo('Idade', idade), campo('País', pais), criar);
+
+    const lista = cartao('Adicionar jogador a um time');
+    if (!mod.data.length) lista.appendChild(el('p', 'Crie um jogador primeiro.'));
+    else if (!rk.data.length) lista.appendChild(el('p', 'Nenhum time de jogador ainda.'));
+    else {
+      const qual = escolha(mod.data.map(m => [m.id, m.dados.jogador[0] + ' (' + m.dados.jogador[2] + ', ' + m.dados.jogador[8] + ')']));
+      const para = escolha(rk.data.map(t => [t.id, nomeDe(t)]));
+      const mandar = el('button', 'Adicionar ao time', B);
+      mandar.onclick = () => {
+        const m = mod.data.find(x => String(x.id) === qual.value);
+        enviar(() => sb.from('acoes').insert({ alvo: para.value, tipo: 'jogador', dados: m.dados }), m.dados.jogador[0] + ' enviado.');
+      };
+      lista.append(campo('Jogador', qual), campo('Time', para), mandar);
+    }
+  }
+  let eu = null;
+
+  function botaoAdm() {
+    const onde = document.querySelector('#menuconta .wrap');
+    if (!onde) return;
+    const b = el('button', '👑 Painel ADM');
+    b.type = 'button';
+    b.onclick = painel;
+    onde.prepend(b);
+  }
+  const quandoPronta = f => document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', f) : f();
+
+  function telaBanido() {
+    const fundo = fundoDeTela('<div style="' + CARTAO + '"><h2 style="margin:0 0 10px;color:#14251c">Conta banida</h2><p>Esta conta foi banida pelo ADM.</p><button type="button" style="' + BOTAO + '">Sair</button></div>');
+    fundo.querySelector('button').onclick = async () => { await sb.auth.signOut(); location.replace(aqui()); };
+  }
+
   async function loginLigado() {
     try {
       const r = await fetch(SUPABASE_URL + '/auth/v1/settings', { headers: { apikey: SUPABASE_KEY } });
@@ -128,8 +296,15 @@
       session = r.data.session;
     }
     if (comConta) {
-      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', botaoSair);
-      else botaoSair();
+      quandoPronta(botaoSair);
+      eu = session.user.id;
+      const [banido, dono] = await Promise.all([
+        sb.from('banidos').select('uid').eq('uid', eu).maybeSingle(),
+        sb.from('admins').select('uid').eq('uid', eu).maybeSingle()
+      ]);
+      if (banido.data) { telaBanido(); return null; }
+      if (dono.data) quandoPronta(botaoAdm);
+      if (await receber(eu)) { location.reload(); return null; }
     }
     return { sb, uid: session.user.id };
   })().catch(() => null);
