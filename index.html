@@ -332,6 +332,13 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-go]');if(b){menu(false);menuConta(false);location.hash=b.dataset.go;show()}});
 addEventListener('hashchange',show);show();
 
+// valor do passe pela força, em milhões: entre um ponto e outro sobe em linha reta
+const FAIXAS=[[50,2],[60,4],[65,5],[70,6],[75,7],[78,10],[80,12],[85,20],[90,25],[99,34]];
+function valorDe(f,semForca=0){
+ if(!f)return semForca;
+ if(f<=50)return Math.round(f*.4)*1e5;
+ const i=FAIXAS.findIndex(([x])=>f<=x),[a,va]=FAIXAS[i-1]||FAIXAS[0],[b,vb]=FAIXAS[i]||FAIXAS.at(-1);
+ return Math.round((va+(vb-va)*(Math.min(f,b)-a)/(b-a))*10)*1e5}
 // nome, número, posição, país, idade, contrato, valor, cartão amarelo
 const elenco={
 'Titulares':[['Umberto Godín',1,'Goleiro','Itália',27,4,31235132,1],['Omar Moulin',14,'Zagueiro','Espanha',28,5,19078084],['Paolo Omelette',24,'Zagueiro','Espanha',23,5,17582948,1],['Ricardo Mercier',27,'Lateral','Argentina',24,2,61509624],['Zinedine Louis',2,'Lateral','Bélgica',33,1,5228191],['Marius van Gaal',21,'Volante','Bélgica',27,4,32201310],['Kylian Bragança',18,'Meia','França',28,1,17958524],['Giorgian Pires',22,'Meia','Bolívia',28,5,23545482],['Bebeto Lang',17,'Atacante','Portugal',26,5,27444054],['Jorge Álvarez',69,'Atacante','Portugal',22,4,8549174],['Javier Braun',20,'Atacante','Cuba',18,4,11086781,1]],
@@ -358,7 +365,7 @@ function campo(){
 function grupo(n){
  atual=n;
  for(const b of $('subs').children)b.setAttribute('aria-pressed',b.textContent===n);
- $('linhas').innerHTML=elenco[n].map(([nome,num,pos,pais,id,ct,v,am,forca])=>`<tr class="${sel&&sel.j[0]===nome?'sel':ct===1?'fim':''}"><td><button>${nome}</button>${am?'<i class="am" title="Cartão amarelo"></i>':''}</td><td>${num}</td><td>${pos}</td><td>${forca??'—'}</td><td>${(energia||{})[nome]??100}%</td><td>${pais}</td><td>${id}</td><td>${ct}</td><td>${v.toLocaleString('pt-BR')} Ω</td></tr>`).join('');
+ $('linhas').innerHTML=elenco[n].map(([nome,num,pos,pais,id,ct,v,am,forca])=>`<tr class="${sel&&sel.j[0]===nome?'sel':ct===1?'fim':''}"><td><button>${nome}</button>${am?'<i class="am" title="Cartão amarelo"></i>':''}</td><td>${num}</td><td>${pos}</td><td>${forca??'—'}</td><td>${(energia||{})[nome]??100}%</td><td>${pais}</td><td>${id}</td><td>${ct}</td><td>${valorDe(forca,v).toLocaleString('pt-BR')} Ω</td></tr>`).join('');
  $('formacao').hidden=n!=='Titulares';$('infobase').hidden=n!=='Juniores';aviso()}
 const vagas=[[100,276],[70,240],[130,240],[22,215],[178,215],[100,175],[52,140],[148,140],[55,75],[100,75],[145,75]];
 campo();grupo('Titulares');
@@ -638,7 +645,7 @@ const perfis={
 function ficha(j){
  const [nome,num,pos,pais,id,ct,v,,f]=j,el=$('ficha'),podeTrocar=atual==='Titulares'||atual==='Reservas';
  el.innerHTML=`<h2>${nome}</h2><div class="meta">${pos} · camisa ${num} · ${pais} · ${id} anos</div>
- <dl style="margin-top:10px"><dt>Força (útil)</dt><dd>${f??'—'}</dd><dt>Energia</dt><dd>${energia[nome]??100}%</dd><dt>Contrato</dt><dd>${ct} temporada(s)</dd><dt>Valor do passe</dt><dd>${v.toLocaleString('pt-BR')} Ω</dd></dl>
+ <dl style="margin-top:10px"><dt>Força (útil)</dt><dd>${f??'—'}</dd><dt>Energia</dt><dd>${energia[nome]??100}%</dd><dt>Contrato</dt><dd>${ct} temporada(s)</dd><dt>Valor do passe</dt><dd>${valorDe(f,v).toLocaleString('pt-BR')} Ω</dd></dl>
  ${f?Object.entries(perfis[pos]).map(([a,d])=>{const n=atributo(nome,a,f,d);return `<div class="atr"><span>${a}</span><i><b style="width:${n}%"></b></i><strong>${n}</strong></div>`}).join(''):'<p>Os atributos deste jogador ainda não foram definidos.</p>'}
  ${podeTrocar?'<button class="acao" id="trocar">Trocar este jogador</button> ':''}<button id="fechar">Fechar</button>`;
  el.hidden=false;el.scrollIntoView({behavior:'smooth'});
@@ -1106,7 +1113,7 @@ function anuncioNaFicha(j){
  if(atualAnuncio){status.textContent=`Anunciado no mercado por ${omega(atualAnuncio[1])}.`;
   caixa.append(status,botao('Retirar anúncio',()=>{tirarAnuncio(nome);telaAnuncios();ficha(j)}))}
  else{const rotulo=document.createElement('label'),preco=document.createElement('input');rotulo.textContent='Preço do anúncio (Ω) ';
-  Object.assign(preco,{inputMode:'numeric',id:'an-preco',value:j[6]||(j[8]||70)**3*20});rotulo.append(preco);
+  Object.assign(preco,{inputMode:'numeric',id:'an-preco',value:valorDe(j[8]||70)});rotulo.append(preco);
   caixa.append(rotulo,' ',botao('📢 Anunciar no mercado',()=>{
    const v=+preco.value.replace(/\D/g,'');if(!v){status.textContent='Digite o preço.';return}
    gravar('sm-anuncios',[[nome,v,new Date().toLocaleDateString('pt-BR')],...ler('sm-anuncios',[]).filter(a=>a[0]!==nome)]);
