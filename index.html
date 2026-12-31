@@ -1115,14 +1115,13 @@ function anuncioNaFicha(j){
  $('ficha').insertBefore(caixa,$('fechar'))}
 telaAnuncios();abaMercado('propostas');
 // ranking: bots, o meu time e os times dos outros jogadores (guardados no banco compartilhado)
-let jogadores=[],meuId=null;
+let jogadores=[],meuId=null,reservadas={};
 const corOk=c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#888888';
 function telaRanking(){
  const outros=jogadores.filter(d=>d.uid!==meuId),ocupados=new Set(outros.map(d=>d.time));
- // o Davi Fc que entra no lugar do time assumido sai quando o dono já aparece como pessoa
- const temDono=outros.some(d=>d.dono);
+ // time de robô que já tem dono não aparece, mesmo que o dono tenha mudado o nome
  const lista=times.map((t,i)=>({t,i,nome:t??clube.nome,pontos:t?0:am.pontos||0,titulos:t?[]:am.titulos||[]}))
-  .filter(e=>!e.t||!(ocupados.has(e.t)||(temDono&&jogador&&e.i===jogador.i)))
+  .filter(e=>!e.t||!(ocupados.has(e.t)||(reservadas['t'+e.i]&&reservadas['t'+e.i]!==meuId)||(jogador&&e.i===jogador.i)))
   .concat(outros.map(d=>({d,t:d.time,nome:String(d.time).slice(0,40),pontos:+d.pontos||0,titulos:Array.isArray(d.titulos)?d.titulos:[],presidente:String(d.presidente||'').slice(0,60)})))
   .sort((a,b)=>b.pontos-a.pontos||(a.t===null?-1:b.t===null?1:a.nome.localeCompare(b.nome,'pt')));
  const th=x=>{const c=document.createElement('th');c.textContent=x;return c};
@@ -1151,6 +1150,7 @@ telaRanking();addEventListener('hashchange',telaRanking);
    if(texto!==gravado&&(!velho||Object.keys(novo).some(k=>JSON.stringify(velho[k])!==JSON.stringify(novo[k]))))await minha.set(novo);
    gravado=texto}catch(e){}
   ocupado=false}
+ db.collection('vagas').onSnapshot(q=>{reservadas=Object.fromEntries(q.docs.map(d=>[d.id,d.data().uid]));telaRanking()},()=>{});
  db.collection('ranking').onSnapshot(q=>{jogadores=q.docs.map(d=>({...d.data(),uid:d.id}));telaRanking()},()=>{});
  enviar();addEventListener('hashchange',enviar);setInterval(enviar,6e4);
 })().catch(()=>{});
