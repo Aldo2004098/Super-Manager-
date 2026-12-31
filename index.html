@@ -1143,8 +1143,33 @@ function telaRanking(){
   const crest=e.d?`<svg class="mini" viewBox="0 0 100 100" aria-hidden="true">${desenho(Math.trunc(+e.d.escudo)||0,corOk(e.d.c1),corOk(e.d.c2),corOk(e.d.c3))}</svg>`:escudoLiga(e.t,e.i);
   celula(p+1);const n=celula('');n.innerHTML=`<span class="rk-time">${crest}<span></span></span>`;const x=n.querySelector('.rk-time>span'),nv=document.createElement('small');
   x.textContent=e.nome+(e.d?' 👤':e.t?' 🤖':'');nv.textContent=(e.presidente?e.presidente+' · ':'')+'Nível: '+nivelTime(e.pontos,e.titulos);x.append(nv);
-  celula(e.pontos.toLocaleString('pt-BR'));return tr}))}
+  celula(e.pontos.toLocaleString('pt-BR'));abrePerfil(tr,e);return tr}))}
 // a tabela da liga tem os mesmos participantes do ranking: eu, as outras pessoas e os robôs sem dono
+// perfil do time: abre ao tocar na linha do ranking ou da liga
+const janela=document.createElement('dialog');janela.id='perfil-time';janela.setAttribute('aria-label','Perfil do time');
+janela.style.cssText='padding:0;border:0;background:transparent;color:var(--fg);width:min(420px,92vw)';
+document.body.append(janela);janela.onclick=e=>{if(e.target===janela)janela.close()};
+function perfilTime(e,crest){
+ const meu=!e.t,d=e.d||{},card=document.createElement('section'),topo=document.createElement('div'),h=document.createElement('h2'),dl=document.createElement('dl'),fechar=document.createElement('button');
+ topo.style.cssText='display:flex;align-items:center;gap:12px';topo.innerHTML=crest;
+ const svg=topo.querySelector('svg');if(svg){svg.style.width='56px';svg.style.height='56px'}
+ h.textContent=e.nome;h.style.margin='0';topo.append(h);
+ const linha=(a,b)=>{if(!b)return;const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=a;dd.textContent=b;dl.append(dt,dd)};
+ linha('Tipo',meu?'Seu time':e.d?'👤 Time de uma pessoa':'🤖 Time do computador');
+ linha('Presidente',meu?(user.nome+' '+user.sobre).trim():e.presidente);
+ linha('Liga','Liga Portugal');
+ linha('Nível',nivelTime(e.pontos,e.titulos));
+ linha('Pontos no ranking',e.pontos.toLocaleString('pt-BR'));
+ linha('Títulos',e.titulos.length?String(e.titulos.length):'Nenhum');
+ linha('Estádio',String((meu?clube.estadio:d.estadio)||(e.t&&!e.d?'Estádio '+e.nome:'')).slice(0,60));
+ const lugares=+(meu?capacidade:d.lugares)||(e.t&&!e.d?5000:0);linha('Capacidade',lugares?lugares.toLocaleString('pt-BR')+' lugares':'');
+ linha('Instagram',String((meu?clube.insta:d.insta)||'').slice(0,40));
+ dl.style.marginTop='12px';fechar.className='acao';fechar.type='button';fechar.textContent='Fechar';fechar.onclick=()=>janela.close();
+ card.append(topo,dl,fechar);janela.replaceChildren(card);if(!janela.open)janela.showModal()}
+function abrePerfil(tr,e){
+ tr.style.cursor='pointer';tr.tabIndex=0;tr.title='Ver perfil';
+ const abrir=()=>perfilTime(e,tr.querySelector('svg')?.outerHTML||'');
+ tr.onclick=abrir;tr.onkeydown=k=>{if(k.key==='Enter'){k.preventDefault();abrir()}}}
 function telaLiga(lista){
  const ordem=e=>!e.t?0:e.d?1:2;
  $('classif').replaceChildren(...[...lista].sort((a,b)=>ordem(a)-ordem(b)||a.nome.localeCompare(b.nome,'pt')).map((e,p)=>{
@@ -1153,6 +1178,7 @@ function telaLiga(lista){
   const nome=td.querySelector('span:last-of-type');nome.textContent=e.nome;if(!e.t)nome.className='js-nome';
   if(e.d||e.t){const s=document.createElement('small');s.textContent=e.d?' 👤':' 🤖';s.title=e.d?'Time de uma pessoa':'Time do computador';td.append(s)}
   tr.append(td);for(let k=0;k<6;k++)tr.insertCell().textContent='0';
+  abrePerfil(tr,e);
   return tr}))}
 telaRanking();addEventListener('hashchange',telaRanking);
 // liga o ranking compartilhado; cada pessoa só grava a própria linha
@@ -1166,7 +1192,7 @@ telaRanking();addEventListener('hashchange',telaRanking);
   if(ocupado)return;ocupado=true;
   try{
    const antes=await minha.get(),velho=antes.exists?antes.data():null;
-   const novo={uid:meuId,dono:!jogador,time:clube.nome,presidente:user.nome+' '+user.sobre,pontos:Math.max(am.pontos||0,+velho?.pontos||0),titulos:am.titulos||[],escudo:clube.escudo,c1:clube.c1,c2:clube.c2,c3:clube.c3};
+   const novo={uid:meuId,dono:!jogador,time:clube.nome,presidente:user.nome+' '+user.sobre,pontos:Math.max(am.pontos||0,+velho?.pontos||0),titulos:am.titulos||[],escudo:clube.escudo,c1:clube.c1,c2:clube.c2,c3:clube.c3,estadio:clube.estadio||'',lugares:capacidade,insta:clube.insta||''};
    const texto=JSON.stringify(novo);
    if(texto!==gravado&&(!velho||Object.keys(novo).some(k=>JSON.stringify(velho[k])!==JSON.stringify(novo[k]))))await minha.set(novo);
    gravado=texto}catch(e){}
