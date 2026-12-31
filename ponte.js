@@ -93,6 +93,7 @@
     if (!e.target.closest?.('#menuconta [data-go="sair"]')) return;
     e.preventDefault();
     e.stopPropagation();
+    if (eu) await salvar(eu);
     await sb.auth.signOut();
     location.replace(aqui());
   }, true);
@@ -104,8 +105,94 @@
     b.type = 'button';
     b.textContent = 'Sair da conta';
     b.style.cssText = 'display:block;margin:16px auto;padding:10px 16px;border-radius:8px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit';
-    b.onclick = async () => { await sb.auth.signOut(); location.reload(); };
+    b.onclick = async () => { if (eu) await salvar(eu); await sb.auth.signOut(); location.reload(); };
     onde.appendChild(b);
+  }
+
+  // ---- Cada conta tem o seu jogo, guardado na tabela "jogos". ----
+  // A troca de jogo é feita no começo da página, antes de o jogo ler o aparelho.
+  const minhasChaves = () => Object.keys(localStorage).filter(k => k.startsWith('sm-'));
+  const retrato = () => Object.fromEntries(minhasChaves().filter(k => k !== 'sm-pendente').map(k => [k, localStorage.getItem(k)]));
+  const temJogo = () => localStorage.getItem('sm-caixa2') !== null && !localStorage.getItem('sm-pendente');
+  try {
+    const t = JSON.parse(localStorage.getItem('conta-troca'));
+    if (t) {
+      minhasChaves().forEach(k => localStorage.removeItem(k));
+      Object.entries(t.dados || {}).forEach(([k, v]) => localStorage.setItem(k, v));
+      localStorage.setItem('conta-dono', t.dono);
+      if (t.nuvem) localStorage.setItem('conta-nuvem', t.nuvem); else localStorage.removeItem('conta-nuvem');
+      localStorage.removeItem('conta-troca');
+    }
+  } catch (e) { console.warn(e); }
+
+  function trocarPara(dono, dados, nuvem) {
+    localStorage.setItem('conta-troca', JSON.stringify({ dono, dados, nuvem }));
+    location.reload();
+  }
+
+  // Devolve true quando a página vai recarregar com o jogo certo.
+  async function sincronizar(uid, adm) {
+    const r = await sb.from('jogos').select('dados,atualizado').eq('uid', uid).maybeSingle();
+    if (r.error) throw r.error;
+    const nuvem = r.data, dono = localStorage.getItem('conta-dono');
+    if (dono === uid) {
+      if (nuvem && nuvem.atualizado !== localStorage.getItem('conta-nuvem')) { trocarPara(uid, nuvem.dados, nuvem.atualizado); return true; }
+      return false;
+    }
+    let ficaComEste = false;
+    if (dono && temJogo()) localStorage.setItem('copia-' + dono, JSON.stringify(retrato()));
+    else if (!dono && temJogo()) {
+      // jogo salvo antes de existirem contas: não pode ir para quem repetiria o time de outra pessoa
+      let nome = null;
+      try { nome = JSON.parse(localStorage.getItem('sm-clube'))?.nome; } catch {}
+      const rk = await sb.from('docs').select('uid,data').eq('colecao', 'ranking');
+      if (rk.error) throw rk.error;
+      const repetido = !!nome && rk.data.some(l => l.uid !== uid && l.data.time === nome);
+      ficaComEste = adm || !repetido;
+      if (!ficaComEste) {
+        localStorage.setItem('copia-antiga', JSON.stringify(retrato()));
+        await sb.from('docs').delete().eq('colecao', 'ranking').eq('id', uid);
+      }
+    }
+    if (nuvem) { trocarPara(uid, nuvem.dados, nuvem.atualizado); return true; }
+    if (ficaComEste) { localStorage.setItem('conta-dono', uid); localStorage.removeItem('conta-nuvem'); return false; }
+    const chave = localStorage.getItem('copia-' + uid) ? 'copia-' + uid : adm && localStorage.getItem('copia-antiga') ? 'copia-antiga' : null;
+    const copia = chave ? JSON.parse(localStorage.getItem(chave)) : {};
+    if (chave === 'copia-antiga') localStorage.removeItem(chave);
+    trocarPara(uid, copia, null);
+    return true;
+  }
+
+  let salvando = null, ultimo = '';
+  function salvar(uid) {
+    if (salvando) return salvando;
+    if (localStorage.getItem('conta-dono') !== uid || localStorage.getItem('conta-troca') || !temJogo()) return Promise.resolve();
+    const dados = retrato(), texto = JSON.stringify(dados);
+    if (texto === ultimo) return Promise.resolve();
+    salvando = (async () => {
+      const antes = localStorage.getItem('conta-nuvem'), linha = { uid, dados, atualizado: new Date().toISOString() };
+      const r = antes
+        ? await sb.from('jogos').update(linha).eq('uid', uid).eq('atualizado', antes).select('atualizado')
+        : await sb.from('jogos').upsert(linha).select('atualizado');
+      if (r.error) return;
+      if (!r.data.length) return location.reload(); // outro aparelho salvou depois: busca o mais novo
+      localStorage.setItem('conta-nuvem', r.data[0].atualizado);
+      ultimo = texto;
+    })().catch(() => {}).finally(() => { salvando = null; });
+    return salvando;
+  }
+
+  // Guarda a vaga do time desta conta, para ninguém mais escolher o mesmo.
+  async function reservar(uid, adm) {
+    if (!temJogo()) return;
+    let j = null, nome = null, pessoa = '';
+    try {
+      j = JSON.parse(localStorage.getItem('sm-jogador'));
+      nome = JSON.parse(localStorage.getItem('sm-clube'))?.nome;
+      pessoa = JSON.parse(localStorage.getItem('sm-user'))?.nome || '';
+    } catch {}
+    const i = j?.i ?? (adm ? 1 : null); // o time original do jogo é o número 1
+    if (i !== null) await sb.from('docs').insert({ colecao: 'vagas', id: 't' + i, data: { uid, time: j?.time || nome || '', presidente: pessoa } });
   }
 
   // ---- ADM: o banco só aceita estas ações de quem está na tabela "admins". ----
@@ -115,7 +202,7 @@
 
   // Entrega ao time o que o ADM enviou. Cada ação é marcada antes, para não repetir.
   async function receber(uid) {
-    if (localStorage.getItem('sm-caixa2') === null) return false; // ainda não assumiu um time
+    if (!temJogo()) return false; // ainda não assumiu um time
     const r = await sb.from('acoes').select('id,tipo,dados').eq('alvo', uid).is('aplicada', null).order('id');
     let mudou = false;
     for (const a of r.data || []) {
@@ -296,15 +383,33 @@
       session = r.data.session;
     }
     if (comConta) {
-      quandoPronta(botaoSair);
       eu = session.user.id;
-      const [banido, dono] = await Promise.all([
-        sb.from('banidos').select('uid').eq('uid', eu).maybeSingle(),
-        sb.from('admins').select('uid').eq('uid', eu).maybeSingle()
-      ]);
-      if (banido.data) { telaBanido(); return null; }
-      if (dono.data) quandoPronta(botaoAdm);
-      if (await receber(eu)) { location.reload(); return null; }
+      if (localStorage.getItem('conta-dono') !== eu) fundoDeTela('<p style="text-align:center">Carregando o seu time…</p>');
+      try {
+        const [banido, dono] = await Promise.all([
+          sb.from('banidos').select('uid').eq('uid', eu).maybeSingle(),
+          sb.from('admins').select('uid').eq('uid', eu).maybeSingle()
+        ]);
+        if (banido.data) { telaBanido(); return null; }
+        const adm = !!dono.data;
+        if (await sincronizar(eu, adm)) return null;
+        document.getElementById('login')?.remove();
+        if (adm) quandoPronta(botaoAdm);
+        else document.head.appendChild(el('style', '#assumir details,#importar-jogo,#save-texto{display:none!important}'));
+        quandoPronta(botaoSair);
+        if (await receber(eu)) { trocarPara(eu, retrato(), localStorage.getItem('conta-nuvem')); return null; }
+        await reservar(eu, adm);
+        await salvar(eu);
+        setInterval(() => salvar(eu), 15000);
+        document.addEventListener('visibilitychange', () => salvar(eu));
+      } catch (e) {
+        console.warn(e);
+        if (localStorage.getItem('conta-dono') !== eu) {
+          const f = fundoDeTela('<div style="' + CARTAO + '"><p>Não deu para carregar o seu time.</p><button type="button" style="' + BOTAO + '">Tentar de novo</button></div>');
+          f.querySelector('button').onclick = () => location.reload();
+          return null;
+        }
+      }
     }
     return { sb, uid: session.user.id };
   })().catch(() => null);
