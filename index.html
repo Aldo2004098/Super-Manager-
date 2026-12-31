@@ -1120,10 +1120,14 @@ const corOk=c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#888888';
 function telaRanking(){
  const outros=jogadores.filter(d=>d.uid!==meuId),ocupados=new Set(outros.map(d=>d.time));
  // time de robô que já tem dono não aparece, mesmo que o dono tenha mudado o nome
- const lista=times.map((t,i)=>({t,i,nome:t??clube.nome,pontos:t?0:am.pontos||0,titulos:t?[]:am.titulos||[]}))
+ const meus=+jogadores.find(d=>d.uid===meuId)?.pontos||0;
+ const lista=times.map((t,i)=>({t,i,nome:t??clube.nome,pontos:t?0:Math.max(am.pontos||0,meus),titulos:t?[]:am.titulos||[]}))
   .filter(e=>!e.t||!(ocupados.has(e.t)||(reservadas['t'+e.i]&&reservadas['t'+e.i]!==meuId)||(jogador&&e.i===jogador.i)))
   .concat(outros.map(d=>({d,t:d.time,nome:String(d.time).slice(0,40),pontos:+d.pontos||0,titulos:Array.isArray(d.titulos)?d.titulos:[],presidente:String(d.presidente||'').slice(0,60)})))
   .sort((a,b)=>b.pontos-a.pontos||(a.t===null?-1:b.t===null?1:a.nome.localeCompare(b.nome,'pt')));
+ // a liga sempre tem 16: a vaga que sobra fica com um robô
+ if(lista.length<16)lista.push({t:'Unidos do Douro',i:3,nome:'Unidos do Douro',pontos:0,titulos:[]});
+ telaLiga(lista);
  const th=x=>{const c=document.createElement('th');c.textContent=x;return c};
  const cab=document.createElement('tr');cab.append(th('#'),th('Equipe'),th('Pontos'));
  $('rk').replaceChildren(cab,...lista.map((e,p)=>{
@@ -1133,6 +1137,16 @@ function telaRanking(){
   celula(p+1);const n=celula('');n.innerHTML=`<span class="rk-time">${crest}<span></span></span>`;const x=n.querySelector('.rk-time>span'),nv=document.createElement('small');
   x.textContent=e.nome+(e.d?' 👤':e.t?' 🤖':'');nv.textContent=(e.presidente?e.presidente+' · ':'')+'Nível: '+nivelTime(e.pontos,e.titulos);x.append(nv);
   celula(e.pontos.toLocaleString('pt-BR'));return tr}))}
+// a tabela da liga tem os mesmos participantes do ranking: eu, as outras pessoas e os robôs sem dono
+function telaLiga(lista){
+ const ordem=e=>!e.t?0:e.d?1:2;
+ $('classif').replaceChildren(...[...lista].sort((a,b)=>ordem(a)-ordem(b)||a.nome.localeCompare(b.nome,'pt')).map((e,p)=>{
+  const tr=document.createElement('tr'),td=document.createElement('td');tr.className=e.t?'':'meu';
+  td.innerHTML=`${p+1}. ${e.d?`<svg class="mini" viewBox="0 0 100 100" aria-hidden="true">${desenho(Math.trunc(+e.d.escudo)||0,corOk(e.d.c1),corOk(e.d.c2),corOk(e.d.c3))}</svg>`:escudoLiga(e.t,e.i)} <span></span>`;
+  const nome=td.querySelector('span:last-of-type');nome.textContent=e.nome;if(!e.t)nome.className='js-nome';
+  if(e.d||e.t){const s=document.createElement('small');s.textContent=e.d?' 👤':' 🤖';s.title=e.d?'Time de uma pessoa':'Time do computador';td.append(s)}
+  tr.append(td);for(let k=0;k<6;k++)tr.insertCell().textContent='0';
+  return tr}))}
 telaRanking();addEventListener('hashchange',telaRanking);
 // liga o ranking compartilhado; cada pessoa só grava a própria linha
 (async()=>{
