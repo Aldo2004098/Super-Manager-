@@ -59,7 +59,6 @@ tr.meu td{font-weight:600;box-shadow:inset 0 -2px var(--red)}
 .atr{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;margin-top:8px}.atr i{height:8px;border-radius:4px;background:var(--line)}.atr i b{display:block;height:100%;border-radius:4px;background:var(--link)}
 details.caixa{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}details.caixa summary{font:800 22px var(--head);cursor:pointer}
 .linhajogo{display:grid;grid-template-columns:1fr auto auto auto 1fr;gap:6px;align-items:center;margin:4px 0}.linhajogo span:first-child{text-align:right}.linhajogo .mini{width:34px;height:34px}
-#recebidos li,#agenda-pvp li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:center}
 #agenda li{display:flex;justify-content:space-between;gap:10px;align-items:center}
 .lance{display:grid;grid-template-columns:52px 1fr;gap:10px}.minuto{text-align:center}.minuto b{display:block;font:800 26px var(--head)}.minuto small{color:var(--mut);font-size:11px}
 .gol{margin:0 0 8px;font-weight:600}.gol .mini{width:30px;height:30px}
@@ -215,7 +214,7 @@ td button{padding:0;font-weight:600}
 
 <div class="view" id="v-amistoso" hidden>
  <section><h2>Amistosos disputados</h2><ul id="hist"></ul><p class="meta">Torcedores: <b class="js-torcida">0</b> · Dinheiro: <b class="js-caixa"></b></p></section>
- <details class="caixa" open><summary>Convites recebidos</summary><ul id="recebidos"><li>Nenhum convite recebido.</li></ul></details>
+ <details class="caixa" open><summary>Convites recebidos</summary><p>Nenhum convite recebido.</p></details>
  <details class="caixa" open><summary>Convites públicos</summary><label>Filtrar por data<input type="date" id="filtro"></label><p>Não foram encontrados convites públicos pendentes.</p></details>
  <details class="caixa" open><summary>Convites feitos</summary><p>Convide um time para jogar contra você.</p>
   <button class="acao" id="abrir">Fazer um convite</button>
@@ -224,7 +223,7 @@ td button{padding:0;font-weight:600}
    <label>Data e hora do jogo<input type="datetime-local" id="c-data"></label>
    <label>Ingresso (Ω)<input type="number" id="c-ingresso" min="1" max="1000" value="5" inputmode="numeric"></label>
    <button class="acao">Enviar convite</button> <button type="button" id="c-cancelar">Cancelar</button></form>
-  <p id="c-aviso" role="status"></p><ul id="agenda-pvp"></ul><ul id="agenda"></ul></details>
+  <p id="c-aviso" role="status"></p><ul id="agenda"></ul></details>
  <details class="caixa" open><summary>Amistoso imediato</summary><p>Jogue contra um bot.</p><button class="acao" id="jogar">Jogar agora!</button>
   <div id="placar" role="status" style="margin-top:12px;font-weight:600"></div></details>
 </div>
@@ -479,9 +478,9 @@ const forcaBot={'RAF':70,'Dragões do Porto':69,'Águias da Luz':68,'Leões de A
 const minhaForca=()=>Math.round(elenco.Titulares.reduce((t,j)=>t+(j[8]||70),0)/11);
 // placar justo: time 80+ contra time abaixo de 80 sempre vence; nos outros casos
 // pesam a diferença de força e a vantagem de quem joga em casa
-function sortearPlacar(casa,fora,[ataque,sofre]=[1,1],rnd=Math.random){
- const quantos=media=>{let n=0,p=rnd(),q=Math.exp(-media),soma=q;while(p>soma&&n<6){n++;q*=media/n;soma+=q}return n};
- if((casa>=80)!==(fora>=80)){const v=1+quantos(1.3),d=Math.floor(rnd()*v);return casa>fora?[v,d]:[d,v]}
+function sortearPlacar(casa,fora,[ataque,sofre]=[1,1]){
+ const quantos=media=>{let n=0,p=Math.random(),q=Math.exp(-media),soma=q;while(p>soma&&n<6){n++;q*=media/n;soma+=q}return n};
+ if((casa>=80)!==(fora>=80)){const v=1+quantos(1.3),d=Math.floor(Math.random()*v);return casa>fora?[v,d]:[d,v]}
  const dif=(casa-fora)*.12,limite=x=>Math.max(.2,Math.min(4,x));
  return [quantos(limite((1.7+dif)*ataque)),quantos(limite((1.1-dif)*sofre))]}
 // nível: o título vale mais que a faixa de pontos
@@ -492,7 +491,7 @@ function amistosos(){
  document.querySelectorAll('.js-nivel').forEach(e=>e.textContent=nivelTime(am.pontos||0,am.titulos));
  document.querySelectorAll('.js-ranking').forEach(e=>e.textContent=(am.pontos||0).toLocaleString('pt-BR'));
  document.querySelectorAll('.js-torcida').forEach(e=>e.textContent=am.torcida.toLocaleString('pt-BR'));
- $('hist').innerHTML=(am.partidas||[]).map(m=>`<li class="jogo"><div class="meta">${m.tipo} · ${m.data}</div><div class="linhajogo"><span class="js-nome">${clube.nome.replace(/</g,'&lt;')}</span>${escudoLiga(null,0)}<b>${m.eu} × ${m.ele}</b>${crestAdv(m.adv,m.rival)}<span>${m.adv}</span></div><div class="meta">Público: ${m.publico.toLocaleString('pt-BR')} · Renda: ${m.renda.toLocaleString('pt-BR')} Ω</div></li>`).join('')||'<li>Nenhum amistoso ainda.</li>'}
+ $('hist').innerHTML=(am.partidas||[]).map(m=>`<li class="jogo"><div class="meta">${m.tipo} · ${m.data}</div><div class="linhajogo"><span class="js-nome">${clube.nome.replace(/</g,'&lt;')}</span>${escudoLiga(null,0)}<b>${m.eu} × ${m.ele}</b>${escudoLiga(m.adv,Math.max(1,times.indexOf(m.adv)))}<span>${m.adv}</span></div><div class="meta">Público: ${m.publico.toLocaleString('pt-BR')} · Renda: ${m.renda.toLocaleString('pt-BR')} Ω</div></li>`).join('')||'<li>Nenhum amistoso ainda.</li>'}
 amistosos();
 
 // campeonatos: temporada no formato ano.mês
@@ -681,7 +680,7 @@ const sorteia=l=>l[Math.floor(Math.random()*l.length)];
 const sigla=n=>n.normalize('NFD').replace(/[^A-Za-z]/g,'').slice(0,3).toUpperCase();
 // 18 jogadores para cada time do computador: 11 titulares e 7 reservas
 const numeroBot=nome=>Math.max(0,times.indexOf(nome))*18;
-function elencoBot(nome){if(lance?.rival?.titulares&&lance.rival.adv===nome)return lance.rival.titulares;return Array.from({length:11},(_,k)=>nomeUnico(numeroBot(nome)+k))}
+function elencoBot(nome){return Array.from({length:11},(_,k)=>nomeUnico(numeroBot(nome)+k))}
 function narrar(meu,gol){
  const eq=meu?elenco.Titulares.map(j=>j[0]):elencoBot(lance.adv),outro=meu?elencoBot(lance.adv):elenco.Titulares.map(j=>j[0]);
  const linha=eq.slice(1),a=sorteia(linha),b=sorteia(linha.filter(x=>x!==a)),c=sorteia(linha.filter(x=>x!==b)),gk=eq[0],adversario=sorteia(outro.slice(1)),goleiro=outro[0];
@@ -696,7 +695,6 @@ function narrar(meu,gol){
 // escalações, banco e estatísticas; a nota (0 a 10) sobe com gol (+1) e assistência (+0,5)
 const POS=['Goleiro','Zagueiro','Zagueiro','Lateral','Lateral','Volante','Meia','Meia','Atacante','Atacante','Atacante'];
 function bancoBot(nome){
- if(lance?.rival?.reservas.length&&lance.rival.adv===nome)return lance.rival.reservas;
  return ['Goleiro','Zagueiro','Lateral','Volante','Meia','Atacante','Atacante'].map((pos,i)=>[nomeUnico(numeroBot(nome)+11+i),12+i,pos])}
 const notaBase=nome=>{lance.notas[nome]??=4+Math.random()*5;const x=lance.gols[nome]||0,a=lance.passes[nome]||0;return Math.min(10,lance.notas[nome]+x+a/2).toLocaleString('pt-BR',{maximumFractionDigits:1})};
 function contar(meu,gol,n){
@@ -728,12 +726,12 @@ function escalacao(){
  const marcaram=nomes=>{const l=nomes.filter(n=>lance.gols[n]||lance.passes[n]).map(n=>{const d=document.createElement('div');d.className='jog';d.textContent=`${n}: ${lance.gols[n]||0} gol(s), ${lance.passes[n]||0} assist.`;return d});
   if(!l.length){const d=document.createElement('div');d.className='jog';d.textContent='Sem gols nem assistências.';l.push(d)}return l};
  $('es-jogadores').replaceChildren(coluna(clube.nome,marcaram([...atuais,...sairam.map(j=>j[0])])),coluna(lance.adv,marcaram(bot)))}
-function escudoDe(meu){return meu?escudoLiga(null,0):crestAdv(lance.adv,lance.rival)}
+function escudoDe(meu){return escudoLiga(meu?null:lance.adv,meu?0:Math.max(1,times.indexOf(lance.adv)))}
 // casa: a última partida é o resultado do último amistoso
 function ultima(){
  const m=am.partidas?.[0];if(!m)return;
- $('ultima').innerHTML=`<div class="meta">Amistoso · ${m.data}</div><div class="score"><div>${escudoLiga(null,0)}${sigla(clube.nome)}</div><b>${m.eu} × ${m.ele}</b><div>${crestAdv(m.adv,m.rival)}${sigla(m.adv)}</div></div><div class="meta" id="ultima-local"></div>`;
- $('ultima-local').textContent=`${m.estadio||clube.estadio} · Público: ${m.publico.toLocaleString('pt-BR')}`}
+ $('ultima').innerHTML=`<div class="meta">Amistoso · ${m.data}</div><div class="score"><div>${escudoLiga(null,0)}${sigla(clube.nome)}</div><b>${m.eu} × ${m.ele}</b><div>${escudoLiga(m.adv,Math.max(1,times.indexOf(m.adv)))}${sigla(m.adv)}</div></div><div class="meta" id="ultima-local"></div>`;
+ $('ultima-local').textContent=`${clube.estadio} · Público: ${m.publico.toLocaleString('pt-BR')}`}
 function placarVivo(){
  const t=lance.min;
  $('v-placar').innerHTML=`<div class="linhajogo"><span>${sigla(clube.nome)}</span>${escudoDe(true)}<b>${lance.gm} × ${lance.ga}</b>${escudoDe(false)}<span>${sigla(lance.adv)}</span></div>`;
@@ -768,33 +766,23 @@ function retomar(){
 // prêmios só entram quando o jogo termina
 function encerrar(){
  const m=am.aovivo;if(!m)return '';
- const {adv,tipo,eu,ele,publico,renda,quando,rival,estadio}=m,linha=`${clube.nome} ${eu} × ${ele} ${adv}`;
+ const {adv,tipo,eu,ele,publico,renda,quando}=m,linha=`${clube.nome} ${eu} × ${ele} ${adv}`;
  delete am.aovivo;let fim='Empate.';
  if(eu>ele){const novos=2000+Math.floor(Math.random()*3001);am.torcida+=novos;am.pontos=(am.pontos||0)+5;fim=`Vitória! +${novos.toLocaleString('pt-BR')} torcedores e +5 pontos no ranking.`}
  else if(eu<ele)fim='Derrota.';
  am.hist=[linha,...am.hist].slice(0,5);
- am.partidas=[{adv,tipo,eu,ele,publico,renda,rival,estadio,data:new Date(quando).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})},...(am.partidas||[])].slice(0,10);
+ am.partidas=[{adv,tipo,eu,ele,publico,renda,data:new Date(quando).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})},...(am.partidas||[])].slice(0,10);
  gravar('sm-amistoso',am);caixaTime+=renda;gravar('sm-caixa2',caixaTime);
  amistosos();estruturas();feed();ultima();
  return `${linha}. ${fim} Renda: ${renda.toLocaleString('pt-BR')} Ω.`}
-// sorteio que dá o mesmo resultado nos dois aparelhos
-function semente(t){let a=[...t].reduce((x,c)=>Math.imul(x^c.charCodeAt(0),16777619)>>>0,2166136261);
- return ()=>{a=a+0x6D2B79F5>>>0;let x=Math.imul(a^a>>>15,1|a);x=x+Math.imul(x^x>>>7,61|x)^x;return ((x^x>>>14)>>>0)/4294967296}}
-const crestAdv=(adv,rival)=>rival?`<svg class="mini" viewBox="0 0 100 100" aria-hidden="true">${desenho(Math.trunc(+rival.escudo)||0,...rival.cores.map(c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#888888'))}</svg>`:escudoLiga(adv,Math.max(1,times.indexOf(adv)));
-function jogo(adv,tipo,ingresso,quando,direto,pvp){
- let forcas,eu,ele,publico,renda,minutos=null;
- if(pvp){const rnd=semente(pvp.id+quando),[gc,gv]=sortearPlacar(pvp.fc,pvp.fv,[1,1],rnd),min=()=>1+Math.floor(rnd()*90);
-  publico=300+Math.floor(rnd()*600);const mc=Array.from({length:gc},min),mv=Array.from({length:gv},min);
-  forcas=pvp.casa?[pvp.fc,pvp.fv]:[pvp.fv,pvp.fc];[eu,ele]=pvp.casa?[gc,gv]:[gv,gc];renda=pvp.casa?publico*ingresso:0;
-  minutos=[...(pvp.casa?mc:mv).map(m=>({meu:true,min:m})),...(pvp.casa?mv:mc).map(m=>({meu:false,min:m}))]}
- else{forcas=[minhaForca(),forcaBot[adv]??69];[eu,ele]=sortearPlacar(...forcas,pesoTatica());publico=Math.min(capacidade,Math.round(300+Math.random()*600+am.torcida*.1));renda=publico*ingresso}
- const rival=pvp?.rival||null,estadio=pvp&&!pvp.casa&&rival.estadio||clube.estadio;
- am.aovivo={adv,tipo,eu,ele,publico,renda,quando:quando||Date.now(),rival,estadio};gravar('sm-amistoso',am);
+function jogo(adv,tipo,ingresso,quando,direto){
+ const forcas=[minhaForca(),forcaBot[adv]??69],[eu,ele]=sortearPlacar(...forcas,pesoTatica()),publico=Math.min(capacidade,Math.round(300+Math.random()*600+am.torcida*.1)),renda=publico*ingresso;
+ am.aovivo={adv,tipo,eu,ele,publico,renda,quando:quando||Date.now()};gravar('sm-amistoso',am);
  if(direto)return encerrar();
  const sortearMin=meu=>({meu,min:1+Math.floor(Math.random()*90)});
- lance={adv,rival,tatica:nomeTatica(),sairam:[],iniciais:elenco.Titulares.map(j=>j[0]),notas:{},forma:{},gols:{},passes:{},stats:[{chutes:0,nogol:0,escanteios:0},{chutes:0,nogol:0,escanteios:0}],min:0,gm:0,ga:0,fim:false,lances:minutos||[...Array.from({length:eu},()=>sortearMin(true)),...Array.from({length:ele},()=>sortearMin(false))]};
+ lance={adv,tatica:nomeTatica(),sairam:[],iniciais:elenco.Titulares.map(j=>j[0]),notas:{},forma:{},gols:{},passes:{},stats:[{chutes:0,nogol:0,escanteios:0},{chutes:0,nogol:0,escanteios:0}],min:0,gm:0,ga:0,fim:false,lances:[...Array.from({length:eu},()=>sortearMin(true)),...Array.from({length:ele},()=>sortearMin(false))]};
  $('narracao').replaceChildren();$('tr-msg').textContent='';$('v-resumo').textContent='';
- $('v-local').textContent=`Força ${forcas[0]} × ${forcas[1]} · ${estadio} · Público: ${publico.toLocaleString('pt-BR')} · Renda: ${renda.toLocaleString('pt-BR')} Ω`;
+ $('v-local').textContent=`Força ${forcas[0]} × ${forcas[1]} · ${clube.estadio} · Público: ${publico.toLocaleString('pt-BR')} · Renda: ${renda.toLocaleString('pt-BR')} Ω`;
  location.hash='aovivo';show();placarVivo();guardarLance();relogio=setInterval(minuto,passo);return ''}
 $('jogar').onclick=()=>{if(relogio){location.hash='aovivo';return show()}
  jogo(sorteia(botsLivres()),'Amistoso imediato',5)};
@@ -844,17 +832,10 @@ function cumprirAgenda(){
  const texto=jogo(c.adv,'Amistoso marcado',c.ingresso,c.quando,atrasado);
  agenda();
  if(atrasado){$('c-aviso').textContent=texto;cumprirAgenda()}}
-$('abrir').onclick=()=>{$('c-time').replaceChildren(new Option('Toque para escolher',''),...jogadores.filter(d=>meuId&&d.uid!==meuId).map(d=>new Option('👤 '+texto(d.time),'u:'+d.uid)),...botsLivres().sort((a,b)=>a.localeCompare(b,'pt')).map(t=>new Option('🤖 '+t,t)));
+$('abrir').onclick=()=>{$('c-time').replaceChildren(new Option('Toque para escolher',''),...botsLivres().sort((a,b)=>a.localeCompare(b,'pt')).map(t=>new Option(t,t)));
  $('convite').hidden=false;$('c-aviso').textContent=''};
 $('c-cancelar').onclick=()=>$('convite').hidden=true;
-$('convite').onsubmit=async e=>{e.preventDefault();
- if($('c-time').value.startsWith('u:')){
-  const uid=$('c-time').value.slice(2),quando=new Date($('c-data').value).getTime(),ingresso=Number($('c-ingresso').value);
-  const erro=!(quando>Date.now())?'Escolha uma data e hora no futuro.':!Number.isInteger(ingresso)||ingresso<1||ingresso>1000?'O ingresso deve ser de 1 a 1000.':'';
-  if(erro){$('c-aviso').textContent=erro;return}
-  const msg=await convidarPessoa(uid,quando,ingresso);$('c-aviso').textContent=msg;
-  if(msg.startsWith('Convite enviado')){$('convite').hidden=true;$('c-time').value='';$('c-data').value=''}
-  return}
+$('convite').onsubmit=e=>{e.preventDefault();
  const nome=$('c-time').value.trim().toLowerCase(),adv=times.find(t=>t&&t.toLowerCase()===nome),quando=new Date($('c-data').value).getTime(),ingresso=Number($('c-ingresso').value);
  const erro=!adv?'Escolha um time.':!(quando>Date.now())?'Escolha uma data e hora no futuro.':!Number.isInteger(ingresso)||ingresso<1||ingresso>1000?'O ingresso deve ser de 1 a 1000.':'';
  if(erro){$('c-aviso').textContent=erro;return}
@@ -1205,7 +1186,7 @@ function minhaFicha(){
  return {torcida:am.torcida||0,ingresso:clube.ingresso,centros:{...niveis},formacao:tatica.f,
   kit:Object.fromEntries(['u1a','u1b','u2a','u2b','u2c'].map(k=>[k,clube[k]])),
   elenco:Object.fromEntries(GRUPOS.map(g=>[g,(elenco[g]||[]).slice(0,80).map(j=>[j[0],j[1],j[2],j[3],j[4],j[8]||0,j[7]?1:0])])),
-  ultima:u?{adv:u.adv,eu:u.eu,ele:u.ele,data:u.data,estadio:u.estadio||clube.estadio,rival:u.rival?{escudo:u.rival.escudo,cores:u.rival.cores}:null}:null}}
+  ultima:u?{adv:u.adv,eu:u.eu,ele:u.ele,data:u.data,estadio:clube.estadio}:null}}
 // elenco dos times do computador: os mesmos nomes que aparecem nas partidas, força de 68 a 70
 function plantelBot(nome){
  const d=[...nome].reduce((x,c)=>x+c.charCodeAt(0),0),paises=['Portugal','Brasil','Espanha','Argentina','França','Itália'];
@@ -1243,7 +1224,7 @@ function abaInicio(t){
  const u=t.ultima,ultima=quadro('Última partida');
  if(u&&u.adv){const adv=texto(u.adv),i=Math.max(1,times.indexOf(adv)),placar=no('div','','score');
   const lado=(crest,nome)=>{const d=no('div');d.append(crest,sigla(nome));return d};
-  placar.append(lado(svgMini(t.escudo()),t.nome),no('b',`${inteiro(u.eu)} × ${inteiro(u.ele)}`),lado(svgMini(Array.isArray(u.rival?.cores)?desenho(inteiro(u.rival.escudo),...u.rival.cores.map(corOk)):adv==='RAF'?'<use href="#raf"/>':desenho(1+(i%(escudos.length-1)),...coresBot[i%coresBot.length])),adv));
+  placar.append(lado(svgMini(t.escudo()),t.nome),no('b',`${inteiro(u.eu)} × ${inteiro(u.ele)}`),lado(svgMini(adv==='RAF'?'<use href="#raf"/>':desenho(1+(i%(escudos.length-1)),...coresBot[i%coresBot.length])),adv));
   ultima.append(no('div','Amistoso · '+texto(u.data,30),'meta'),placar,no('div',texto(u.estadio,60),'meta'))}
  else ultima.append(no('div','Nenhuma partida ainda.','meta'));
  return [quadro('Informações gerais',dados([['País','🇵🇹 Portugal'],['Equipe',t.nome],['Presidente',t.presidente],['Grupo','Nenhum'],['Data de fundação','28/12/2026'],['Patrocínio','Nenhum'],['Nível',t.nivel],['Pontos no ranking',t.pontos.toLocaleString('pt-BR')],['Instagram',instaDe(t)]])),
@@ -1331,82 +1312,8 @@ telaRanking();addEventListener('hashchange',telaRanking);
   ocupado=false}
  db.collection('vagas').onSnapshot(q=>{reservadas=Object.fromEntries(q.docs.map(d=>[d.id,d.data().uid]));telaRanking()},()=>{});
  db.collection('ranking').onSnapshot(q=>{jogadores=q.docs.map(d=>({...d.data(),uid:d.id}));telaRanking()},()=>{});
- for(const [colecao,guardar] of [['convites',v=>convites=v],['respostas',v=>respostas=v]])
-  db.collection(colecao).onSnapshot(q=>{guardar(Object.fromEntries(q.docs.map(d=>[d.id,d.data()])));pvpAvisos();pvpTela();pvpRodar()},()=>{});
  enviar();addEventListener('hashchange',enviar);setInterval(enviar,6e4);
 })().catch(()=>{});
-// amistoso entre duas pessoas: o convite fica no banco e os dois veem o mesmo placar
-let convites={},respostas={},buscandoRival=false;
-const pvpDados=()=>{am.pvp=am.pvp||{jogados:[],avisados:[]};return am.pvp};
-const lista=(docs,uid)=>Array.isArray(docs[uid]?.lista)?docs[uid].lista.filter(x=>x&&typeof x.id==='string').slice(0,20):[];
-const resposta=(uid,id)=>lista(respostas,uid).find(r=>r.id===id);
-const pessoa=uid=>jogadores.find(d=>d.uid===uid);
-const nomePessoa=uid=>texto(pessoa(uid)?.time||'Time',40);
-// todos os convites que têm a ver comigo, feitos ou recebidos
-function meusConvites(){
- if(!meuId)return [];
- const saida=lista(convites,meuId).map(c=>({...c,casa:true,outro:String(c.para),resp:resposta(String(c.para),c.id)}));
- for(const uid of Object.keys(convites))if(uid!==meuId)for(const c of lista(convites,uid))
-  if(c.para===meuId)saida.push({...c,casa:false,outro:uid,resp:resposta(meuId,c.id)});
- return saida.map(c=>({...c,quando:+c.quando||0,ingresso:Math.max(1,Math.min(1000,inteiro(c.ingresso)))})).sort((a,b)=>a.quando-b.quando)}
-async function gravarMeu(colecao,docs,nova){
- const dados={lista:nova};await bancoTimes.doc(colecao+'/'+meuId).set(dados);docs[meuId]=dados}
-const recentes=(l,quando)=>l.filter(x=>quando(x)>Date.now()-7*864e5);
-async function convidarPessoa(uid,quando,ingresso){
- try{
-  const antes=recentes(lista(convites,meuId),x=>+x.quando);
-  if(antes.filter(x=>x.quando>Date.now()).length>=10)return 'Você já tem 10 convites marcados. Cancele um para fazer outro.';
-  await gravarMeu('convites',convites,[...antes,{id:meuId.slice(0,8)+Date.now().toString(36),para:uid,quando,ingresso,forca:minhaForca()}].slice(-20));
-  pvpTela();return `Convite enviado para ${nomePessoa(uid)}. Falta aceitar.`
- }catch(e){return 'Não consegui enviar o convite. Tente de novo.'}}
-async function responder(c,ok){
- try{
-  const antes=lista(respostas,meuId).filter(r=>r.id!==c.id);
-  await gravarMeu('respostas',respostas,[...antes,{id:c.id,ok,forca:minhaForca()}].slice(-20));
-  pvpTela()}catch(e){$('c-aviso').textContent='Não consegui responder. Tente de novo.'}}
-async function cancelarConvite(c){
- if(!c.casa)return responder(c,false);
- try{await gravarMeu('convites',convites,lista(convites,meuId).filter(x=>x.id!==c.id));pvpTela()}catch(e){$('c-aviso').textContent='Não consegui cancelar. Tente de novo.'}}
-function itemConvite(c,situacao,botoes){
- const li=document.createElement('li'),t=document.createElement('span'),caixa_=document.createElement('span');
- t.textContent=`${nomePessoa(c.outro)} 👤 · ${hora(c.quando)} · ingresso ${c.ingresso} Ω · ${situacao}`;
- for(const [rotulo,fazer,cor] of botoes){const b=document.createElement('button');b.type='button';b.textContent=rotulo;b.style.cssText='margin-left:10px;font-weight:600;color:var(--'+cor+')';b.onclick=()=>{b.disabled=true;fazer()};caixa_.append(b)}
- li.append(t,caixa_);return li}
-function pvpTela(){
- const agora=Date.now(),jogados=pvpDados().jogados,todos=meusConvites().filter(c=>c.quando>agora&&!jogados.includes(c.id));
- const recebidos=todos.filter(c=>!c.casa&&c.resp?.ok!==false).map(c=>c.resp?.ok?itemConvite(c,'aceito',[['Cancelar',()=>cancelarConvite(c),'red']])
-  :itemConvite(c,'aguardando você',[['Aceitar',()=>responder(c,true),'link'],['Recusar',()=>responder(c,false),'red']]));
- if(!recebidos.length){const li=document.createElement('li');li.textContent='Nenhum convite recebido.';recebidos.push(li)}
- $('recebidos').replaceChildren(...recebidos);
- $('agenda-pvp').replaceChildren(...todos.filter(c=>c.casa).map(c=>itemConvite(c,!c.resp?'aguardando resposta':c.resp.ok?'aceito':'recusado',[[c.resp?.ok===false?'Apagar':'Cancelar',()=>cancelarConvite(c),'red']])))}
-function pvpAvisos(){
- const p=pvpDados();let mudou=false;
- for(const c of meusConvites()){
-  if(c.quando<Date.now()||(c.casa&&!c.resp))continue;
-  const chave=c.id+(c.casa?':r':':c');if(p.avisados.includes(chave)||(!c.casa&&c.resp))continue;
-  p.avisados=[...p.avisados,chave].slice(-60);mudou=true;
-  if(prefs[1])avisar(c.casa?`⚽ ${nomePessoa(c.outro)} ${c.resp.ok?'aceitou':'recusou'} o seu convite para o amistoso de ${hora(c.quando)}.`:`⚽ ${nomePessoa(c.outro)} convidou você para um amistoso em ${hora(c.quando)}. Responda em Amistoso.`)}
- if(mudou)gravar('sm-amistoso',am)}
-// na hora marcada, monta o adversário com os dados dele e começa a partida
-async function pvpRodar(){
- if(buscandoRival||relogio||am.aovivo||!meuId)return;
- const agora=Date.now(),c=meusConvites().find(x=>x.resp?.ok&&x.quando<=agora&&x.quando>agora-7*864e5&&!pvpDados().jogados.includes(x.id));
- if(!c)return;
- buscandoRival=true;
- let ficha=null;try{const r=await bancoTimes.doc('perfis/'+c.outro).get();if(r?.exists)ficha=r.data()}catch(e){}
- buscandoRival=false;
- if(relogio||am.aovivo)return;
- const d=pessoa(c.outro)||{},adv=nomePessoa(c.outro),el=ficha?.elenco||{},linhas=g=>(Array.isArray(el[g])?el[g]:[]).filter(Array.isArray);
- const titulares=linhas('Titulares').slice(0,11).map(j=>texto(j[0]));
- const rival={adv,escudo:inteiro(d.escudo),cores:[corOk(d.c1),corOk(d.c2),corOk(d.c3)],estadio:texto(d.estadio,60),
-  titulares:titulares.length===11?titulares:null,reservas:linhas('Reservas').slice(0,12).map(j=>[texto(j[0]),inteiro(j[1]),texto(j[2],12)])};
- const forca=v=>Math.max(40,Math.min(99,inteiro(v)||69));
- pvpDados().jogados=[...pvpDados().jogados,c.id].slice(-60);
- const final=jogo(adv,'Amistoso entre amigos',c.ingresso,c.quando,agora-c.quando>12e4,{id:c.id,casa:c.casa,fc:forca(c.forca),fv:forca(c.resp.forca),rival});
- if(final)$('c-aviso').textContent=final;
- pvpTela()}
-setInterval(()=>{pvpTela();pvpRodar()},10000);
-
 // quem abre o jogo pela primeira vez (e não é o dono) assume um time bot com 2 milhões.
 // As vagas ficam no banco compartilhado para duas pessoas não pegarem o mesmo time.
 if(jogador)$('proxima').hidden=true;
