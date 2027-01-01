@@ -342,6 +342,9 @@ function valorDe(f,semForca=0){
  if(f<=50)return Math.round(f*.4)*1e5;
  const i=FAIXAS.findIndex(([x])=>f<=x),[a,va]=FAIXAS[i-1]||FAIXAS[0],[b,vb]=FAIXAS[i]||FAIXAS.at(-1);
  return Math.round((va+(vb-va)*(Math.min(f,b)-a)/(b-a))*10)*1e5}
+// nomes dos robôs e dos times das outras pessoas: cada número dá um nome diferente
+const NOMES='Adriel Baltazar Cauã Danilo Eder Fabrício Gael Heitor Iago Joel Kevin Leandro Murilo Natan Otávio Paulo Quirino Renan Samuel Tales Ulisses Valter Wagner Xavier Yago Zeca Alan Breno César Davi Emanuel Felipe Gilson Henrique Ítalo Jonas Kauê Lorenzo Maicon Nicolas Osvaldo Pietro Ramon Sandro Tobias Vicente Wesley Arturo Benício Cristóvão Dener Estêvão Frederico Germano Horácio Ismael Juliano Lázaro Moisés Nélio Orlando'.split(' '),SOBRENOMES='Abrantes Albuquerque Alencar Amorim Andrade Antunes Araújo Azevedo Barbosa Barros Bezerra Bittencourt Borges Brito Bueno Caldeira Camargo Campos Carvalho Castanho Cavalcante Chaves Coimbra Cordeiro Correia Coutinho Cunha Dias Dorneles Drummond Espíndola Esteves Fagundes Farias Figueira Fontes Fortes Freitas Galvão Garcia Godoy Guedes Gusmão Henriques Holanda Junqueira Lacerda Leal Lemos Macedo Machado Magalhães Maia Marinho Marques Matos Medeiros Melo Mendonça Mesquita Miranda Monte Morais Moreno Mota Nogueira Novais'.split(' ');
+const nomeUnico=n=>NOMES[n%NOMES.length]+' '+SOBRENOMES[n%SOBRENOMES.length];
 // nome, número, posição, país, idade, contrato, valor, cartão amarelo
 const elenco={
 'Titulares':[['Umberto Godín',1,'Goleiro','Itália',27,4,31235132,1],['Omar Moulin',14,'Zagueiro','Espanha',28,5,19078084],['Paolo Omelette',24,'Zagueiro','Espanha',23,5,17582948,1],['Ricardo Mercier',27,'Lateral','Argentina',24,2,61509624],['Zinedine Louis',2,'Lateral','Bélgica',33,1,5228191],['Marius van Gaal',21,'Volante','Bélgica',27,4,32201310],['Kylian Bragança',18,'Meia','França',28,1,17958524],['Giorgian Pires',22,'Meia','Bolívia',28,5,23545482],['Bebeto Lang',17,'Atacante','Portugal',26,5,27444054],['Jorge Álvarez',69,'Atacante','Portugal',22,4,8549174],['Javier Braun',20,'Atacante','Cuba',18,4,11086781,1]],
@@ -351,6 +354,15 @@ const elenco={
 for(const n of Object.keys(elenco)){const b=document.createElement('button');b.textContent=n;b.onclick=()=>grupo(n);$('subs').append(b)}
 let atual='Titulares',sel=null;
 try{const s=JSON.parse(localStorage.getItem('sm-elenco'));if(s&&s.Titulares.length===11&&s.Reservas)Object.assign(elenco,s)}catch(e){}
+// o primeiro time (ADM) fica com os nomes originais; cada outra conta ganha os seus
+try{const conta=localStorage.getItem('conta-dono'),vaga=JSON.parse(localStorage.getItem('sm-jogador'));
+ if(conta&&conta!=='0eb48de5-c03a-45f4-8993-23515b8814cd'&&vaga){
+  const iniciais=['Umberto Godín','Omar Moulin','Paolo Omelette','Ricardo Mercier','Zinedine Louis','Marius van Gaal','Kylian Bragança','Giorgian Pires','Bebeto Lang','Jorge Álvarez','Javier Braun','Nilo Barreto','Teo Vidal','Ivo Sampaio','Luan Ferraz','Dario Conti','Breno Tavares','Hugo Marchand','Caio Nunes','Rui Paiva'];
+  const novos=iniciais.map((n,k)=>[JSON.stringify(n),JSON.stringify(nomeUnico(300+vaga.i*30+k))]);
+  const renomear=t=>novos.reduce((x,[a,b])=>x.split(a).join(b),t);
+  for(const k of Object.keys(localStorage))if(k.startsWith('sm-')){const v=localStorage.getItem(k),n=renomear(v);if(n!==v)localStorage.setItem(k,n)}
+  Object.assign(elenco,JSON.parse(renomear(JSON.stringify(elenco))));
+  if(localStorage.getItem('sm-elenco')===null)localStorage.setItem('sm-elenco',JSON.stringify(elenco))}}catch(e){}
 function aviso(t){$('aviso').textContent=t||(sel?`${sel.j[0]} selecionado. Agora toque em um ${sel.g==='Titulares'?'reserva':'titular'}.`:atual==='Titulares'||atual==='Reservas'?'Toque no nome para ver os atributos. Toque no resto da linha para trocar.':'')}
 function tocar(i){
  if(atual!=='Titulares'&&atual!=='Reservas')return;
@@ -666,10 +678,9 @@ grupo(atual);
 let passo=2000,relogio=null,lance=null;
 const sorteia=l=>l[Math.floor(Math.random()*l.length)];
 const sigla=n=>n.normalize('NFD').replace(/[^A-Za-z]/g,'').slice(0,3).toUpperCase();
-function elencoBot(nome){
- const a=['Israel','Jaime','Toni','Pepe','Carlos','Tomás','Raúl','Elías','Jacinto','Salvador','Everton'],b=['Vecino','Monteiro','Santoro','Ramos','Jovelho','Odriozola','Mercado','Duval','Amarante','Blanc','Haddad'];
- const d=[...nome].reduce((x,c)=>x+c.charCodeAt(0),0);
- return a.map((n,i)=>n+' '+b[(i*3+d)%b.length])}
+// 18 jogadores para cada time do computador: 11 titulares e 7 reservas
+const numeroBot=nome=>Math.max(0,times.indexOf(nome))*18;
+function elencoBot(nome){return Array.from({length:11},(_,k)=>nomeUnico(numeroBot(nome)+k))}
 function narrar(meu,gol){
  const eq=meu?elenco.Titulares.map(j=>j[0]):elencoBot(lance.adv),outro=meu?elencoBot(lance.adv):elenco.Titulares.map(j=>j[0]);
  const linha=eq.slice(1),a=sorteia(linha),b=sorteia(linha.filter(x=>x!==a)),c=sorteia(linha.filter(x=>x!==b)),gk=eq[0],adversario=sorteia(outro.slice(1)),goleiro=outro[0];
@@ -684,9 +695,7 @@ function narrar(meu,gol){
 // escalações, banco e estatísticas; a nota (0 a 10) sobe com gol (+1) e assistência (+0,5)
 const POS=['Goleiro','Zagueiro','Zagueiro','Lateral','Lateral','Volante','Meia','Meia','Atacante','Atacante','Atacante'];
 function bancoBot(nome){
- const a=['Mateo','Iker','Joaquim','Nélson','Álex','Sandro','Vítor'],b=['Ferreira','Lucena','Ibáñez','Cardoso','Moretti','Sarmento','Quental'];
- const d=[...nome].reduce((x,c)=>x+c.charCodeAt(0),0);
- return a.map((n,i)=>[n+' '+b[(i*2+d)%b.length],12+i,['Goleiro','Zagueiro','Lateral','Volante','Meia','Atacante','Atacante'][i]])}
+ return ['Goleiro','Zagueiro','Lateral','Volante','Meia','Atacante','Atacante'].map((pos,i)=>[nomeUnico(numeroBot(nome)+11+i),12+i,pos])}
 const notaBase=nome=>{lance.notas[nome]??=4+Math.random()*5;const x=lance.gols[nome]||0,a=lance.passes[nome]||0;return Math.min(10,lance.notas[nome]+x+a/2).toLocaleString('pt-BR',{maximumFractionDigits:1})};
 function contar(meu,gol,n){
  const t=lance.stats[meu?0:1],texto=n.linhas.join(' ');
