@@ -203,9 +203,7 @@ td button{padding:0;font-weight:600}
  <label>Nome<input id="u-nome" maxlength="24"></label><label>Sobrenome<input id="u-sobre" maxlength="30"></label>
  <label>Idioma<select id="u-idioma"><option>Português</option></select></label><label>Data de nascimento<input type="date" id="u-nasc"></label>
  <button class="acao">Salvar</button> <button type="button" id="cconta">Cancelar</button></form><p id="okconta" role="status"></p>
- <p><button class="acao" type="button" id="copiar-jogo">Copiar meu jogo</button></p>
- <label>Colar um jogo salvo<textarea id="save-texto" rows="3"></textarea></label>
- <p><button class="acao" type="button" id="importar-jogo">Importar jogo</button></p><p id="save-msg" role="status"></p>
+
  <button id="excluir" style="color:var(--link);padding:12px 0 0">Excluir conta definitivamente</button>
  <div id="confirma" hidden><p>Isso apaga os dados salvos deste jogo neste celular. Não dá para desfazer.</p><button class="acao" id="sim" style="background:var(--red)">Apagar tudo</button> <button id="nao">Voltar</button></div></section></div>
 
@@ -254,8 +252,7 @@ td button{padding:0;font-weight:600}
  <section><h2>Amistoso</h2><div id="v-placar"></div>
   <div class="meta"><b id="v-selo" style="color:var(--red)">● Ao vivo</b><div id="v-local"></div></div>
   <p id="v-tempo" style="text-align:center;font:800 24px var(--head)">Nenhum jogo em andamento.</p>
-  <button class="acao" id="substituir" hidden>⇅ Substituir</button> <button id="pular" hidden>Pular para o fim</button>
-  <p id="v-resumo" role="status" style="font-weight:600"></p></section>
+  <button class="acao" id="substituir" hidden>⇅ Substituir</button>   <p id="v-resumo" role="status" style="font-weight:600"></p></section>
  <section><h2>Lances</h2><ul id="narracao"></ul></section>
  <section id="escalacao" hidden><h2>Escalações</h2><div class="duas" id="es-titulares"></div>
   <details open id="es-banco"><summary>Reservas</summary>
@@ -317,7 +314,7 @@ td button{padding:0;font-weight:600}
  <label>Seu nome<input id="as-nome" maxlength="40" required autocomplete="name"></label>
  <label>Time<select id="as-time" required></select></label>
  <button class="acao" id="as-ok">Começar</button><p id="as-msg" role="status">Carregando os times…</p>
- <details><summary>Já tenho um jogo salvo</summary><textarea id="as-save" rows="3" aria-label="Jogo salvo"></textarea><button class="acao" type="button" id="as-importar">Importar</button></details></form></div>
+ </form></div>
  <script>try{if(localStorage.getItem('sm-caixa2')===null&&!localStorage.getItem('sm-jogador'))localStorage.setItem('sm-pendente','1')}catch(e){}</script>
 <script>
 const abas={'minha-equipe':'Minha equipe','equipes':'Equipes','amistoso':'Amistoso','jogadores-livres':'Jogadores livres','olheiros-livres':'Olheiros livres','campeonatos':'Campeonatos','mercado':'Mercado','redes-sociais':'Redes sociais','ajuda':'Ajuda'};
@@ -730,7 +727,7 @@ function placarVivo(){
  const t=lance.min;
  $('v-placar').innerHTML=`<div class="linhajogo"><span>${sigla(clube.nome)}</span>${escudoDe(true)}<b>${lance.gm} × ${lance.ga}</b>${escudoDe(false)}<span>${sigla(lance.adv)}</span></div>`;
  $('v-tempo').textContent=lance.fim?'Fim de jogo':`${t<=45?'1º':'2º'} Tempo · ${t}'`;
- $('v-selo').hidden=!!lance.fim;$('pular').hidden=!!lance.fim;$('substituir').hidden=!!lance.fim;
+ $('v-selo').hidden=!!lance.fim;$('substituir').hidden=!!lance.fim;
  $('volta').hidden=!!lance.fim||location.hash==='#aovivo';
  escalacao()}
 function registrar(min,meu,gol){
@@ -746,7 +743,17 @@ function minuto(){
  for(const g of gols){g.meu?lance.gm++:lance.ga++;registrar(t,g.meu,true)}
  if(!gols.length&&(t===1||Math.random()<.45))registrar(t,Math.random()<.5,false);
  if(t>=90){lance.fim=true;clearInterval(relogio);relogio=null;$('v-resumo').textContent=encerrar()}
+  if(!lance.fim)guardarLance();
  placarVivo()}
+// guarda o andamento, para a partida continuar se a página for atualizada
+function guardarLance(){
+ if(!am.aovivo)return;
+ am.aovivo.jogo={lance,narracao:$('narracao').innerHTML,local:$('v-local').textContent};gravar('sm-amistoso',am)}
+function retomar(){
+ const j=am.aovivo.jogo;
+ if(!j)return encerrar();
+ lance=j.lance;$('narracao').innerHTML=j.narracao;$('v-local').textContent=j.local;$('tr-msg').textContent='';$('v-resumo').textContent='';
+ relogio=setInterval(minuto,passo);placarVivo()}
 // prêmios só entram quando o jogo termina
 function encerrar(){
  const m=am.aovivo;if(!m)return '';
@@ -767,10 +774,9 @@ function jogo(adv,tipo,ingresso,quando,direto){
  lance={adv,tatica:nomeTatica(),sairam:[],iniciais:elenco.Titulares.map(j=>j[0]),notas:{},forma:{},gols:{},passes:{},stats:[{chutes:0,nogol:0,escanteios:0},{chutes:0,nogol:0,escanteios:0}],min:0,gm:0,ga:0,fim:false,lances:[...Array.from({length:eu},()=>sortearMin(true)),...Array.from({length:ele},()=>sortearMin(false))]};
  $('narracao').replaceChildren();$('tr-msg').textContent='';$('v-resumo').textContent='';
  $('v-local').textContent=`Força ${forcas[0]} × ${forcas[1]} · ${clube.estadio} · Público: ${publico.toLocaleString('pt-BR')} · Renda: ${renda.toLocaleString('pt-BR')} Ω`;
- location.hash='aovivo';show();placarVivo();relogio=setInterval(minuto,passo);return ''}
+ location.hash='aovivo';show();placarVivo();guardarLance();relogio=setInterval(minuto,passo);return ''}
 $('jogar').onclick=()=>{if(relogio){location.hash='aovivo';return show()}
  jogo(times[1+Math.floor(Math.random()*(times.length-1))],'Amistoso imediato',5)};
-$('pular').onclick=()=>{while(lance&&!lance.fim)minuto()};
 $('substituir').onclick=()=>{$('es-banco').open=true;$('troca').scrollIntoView({behavior:'smooth',block:'center'})};
 // troca dentro da partida: goleiro só por goleiro, quem sai não volta, no máximo 5
 const MAX_TROCAS=5;
@@ -794,10 +800,10 @@ $('troca').onsubmit=e=>{e.preventDefault();
  elenco.Titulares[i]=entra;elenco.Reservas[k]=sai;lance.sairam.push(sai[0]);gravar('sm-elenco',elenco);campo();grupo(atual);
  const li=document.createElement('li');li.className='lance';li.innerHTML=`<div class="minuto"><b>${lance.min}'</b></div><div></div>`;
  li.lastChild.textContent=`🔁 Substituição: sai ${sai[0]}, entra ${entra[0]}`;$('narracao').prepend(li);
- $('tr-msg').textContent=`${entra[0]} entrou no lugar de ${sai[0]}.`;$('tr-sai').value='';$('tr-entra').value='';placarVivo()};
+ $('tr-msg').textContent=`${entra[0]} entrou no lugar de ${sai[0]}.`;$('tr-sai').value='';$('tr-entra').value='';placarVivo();guardarLance()};
 addEventListener('hashchange',()=>{if(lance)placarVivo()});
 $('volta').addEventListener('click',()=>$('volta').hidden=true);
-if(am.aovivo)encerrar();
+if(am.aovivo)retomar();
 ultima();addEventListener('hashchange',ultima);
 // convites: o bot aceita na hora e o jogo acontece na data marcada
 times.filter(Boolean).forEach(t=>$('lista-times').append(new Option(t)));
@@ -807,7 +813,7 @@ function agenda(){
   t.textContent=`${c.adv} · ${hora(c.quando)} · ingresso ${c.ingresso} Ω · aceito`;b.textContent='Cancelar';b.style.color='var(--red)';
   b.onclick=()=>{am.agenda.splice(i,1);gravar('sm-amistoso',am);agenda()};li.append(t,b);return li}))}
 function cumprirAgenda(){
- if(relogio)return;
+ if(relogio||am.aovivo)return;
  const agora=Date.now(),vencidos=(am.agenda||[]).filter(c=>c.quando<=agora).sort((a,b)=>a.quando-b.quando);
  if(!vencidos.length)return;
  // jogo atrasado sai com o resultado; o que acabou de chegar na hora passa ao vivo
@@ -1327,19 +1333,6 @@ if(jogador)$('proxima').hidden=true;
   gravar('sm-caixa2',2e6);for(const k of ['sm-bonus900','sm-amostra25','sm-forma100'])gravar(k,true);
   location.reload()};
 })();
-// levar o jogo para outro endereço ou aparelho: copiar e colar tudo que está salvo
-$('copiar-jogo').onclick=async()=>{
- const texto=JSON.stringify(Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('sm-')&&k!=='sm-pendente').map(k=>[k,localStorage.getItem(k)])));
- try{await navigator.clipboard.writeText(texto);$('save-msg').textContent='Jogo copiado.'}
- catch(e){$('save-texto').value=texto;$('save-texto').select();$('save-msg').textContent='Copie o texto do campo acima.'}};
-function importar(texto,aviso){
- let d;try{d=JSON.parse(texto)}catch(e){}
- if(!d||typeof d['sm-caixa2']!=='string'){aviso('Esse texto não é um jogo salvo completo.');return}
- for(const k of Object.keys(localStorage))if(k.startsWith('sm-'))localStorage.removeItem(k);
- for(const [k,v] of Object.entries(d))if(k.startsWith('sm-')&&typeof v==='string')localStorage.setItem(k,v);
- location.reload()}
-$('importar-jogo').onclick=()=>importar($('save-texto').value,t=>$('save-msg').textContent=t);
-$('as-importar').onclick=()=>importar($('as-save').value,t=>$('as-msg').textContent=t);
 </script>
 
 </body></html>
