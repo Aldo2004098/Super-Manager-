@@ -596,7 +596,7 @@ function forcaJunior(n){
  return n>=20?(raro?90:sorteio(80,88)):n>=15?(raro?sorteio(81,82):sorteio(78,80)):(raro?sorteio(75,77):sorteio(60,74))}
 function criarJunior(n){
  const f=forcaJunior(n);
- return [um(['Caio','Rui','Davi','Tiago','João','Pedro','Lucas','Nuno','Bruno','André'])+' '+um(['Nunes','Paiva','Silva','Costa','Rocha','Lopes','Moura','Teles','Farias','Braga']),
+ return [nomeUnico(sorteio(0,4086)),
   sorteio(40,99),um(['Goleiro','Zagueiro','Lateral','Volante','Meia','Atacante']),um(['Portugal','Brasil','Espanha','França']),sorteio(16,18),3,f*f*f*20,0,f]}
 let juvenil=ler('sm-juniores',{lista:[],proximo:0});
 // amostra pedida pelo usuário: 7 juniores sorteados com as chances do nível 25, entregues uma única vez
@@ -852,7 +852,10 @@ tema(ler('sm-tema',''));
 // jogadores livres: 30 nomes fixos, cinco por posição
 const livres=['Goleiro','Zagueiro','Lateral','Volante','Meia','Atacante'].flatMap((pos,p)=>Array.from({length:5},(_,i)=>{
  const n=p*5+i,f=66+(n*7)%20;
- const nome=['Adriano','Bento','Cristiano','Duarte','Emanuel','Fábio'][p]+' '+['Arantes','Bastos','Coelho','Dourado','Esteves'][i];
+ // quem já contratou ou está negociando com um deles continua vendo o nome antigo
+ const antigo=['Adriano','Bento','Cristiano','Duarte','Emanuel','Fábio'][p]+' '+['Arantes','Bastos','Coelho','Dourado','Esteves'][i];
+ const emUso=Object.values(elenco).some(l=>l.some(x=>x[0]===antigo))||['sm-contratados','sm-saidas'].some(k=>ler(k,[]).some(x=>x[0]===antigo))||ler('sm-propostas',[]).some(x=>x[1]===antigo&&x[5]===null);
+ const nome=emUso?antigo:nomeUnico(800+n);
  return [nome,50+n,pos,['Portugal','Brasil','Espanha','Argentina','França'][n%5],18+(n*3)%16,4,f*f*f*20,0,f]}));
 let contratados=ler('sm-contratados',[]),querer='';
 const noElenco=nome=>Object.values(elenco).some(l=>l.some(x=>x[0]===nome));
@@ -895,7 +898,7 @@ const faixa=()=>'força 60 a 90';
 const forcaAchada=(r=Math.random())=>r<.6?sorteio(60,77):r<.61?sorteio(80,90):sorteio(78,79);
 function acharJogador(exp,pos){
  const f=forcaAchada();
- let nome;do{nome=um(['Ramon','Igor','Vinícius','Mateus','Gustavo','Renan','Filipe','Otto','Samuel','Enzo'])+' '+um(['Valadares','Quintela','Meireles','Sampaio','Peixoto','Galvão','Toledo','Camargo','Bittencourt','Lacerda'])}while(noElenco(nome)||olheiros.achados.some(j=>j[0]===nome));
+ let nome;do{nome=nomeUnico(sorteio(0,4086))}while(noElenco(nome)||olheiros.achados.some(j=>j[0]===nome));
  return [nome,sorteio(40,99),pos||um(Object.keys(perfis)),um(['Portugal','Brasil','Espanha','Argentina','França']),sorteio(18,31),4,f*f*f*20,0,f]}
 const salvarOlheiros=()=>gravar('sm-olheiros',olheiros);
 function linha(titulo,detalhe,...extras){
