@@ -1186,9 +1186,9 @@ function montarTime(e,ficha){
   const k=f.kit||{};kit={u1a:corOk(k.u1a||c[0]),u1b:corOk(k.u1b||c[1]),u2a:corOk(k.u2a||'#ffffff'),u2b:corOk(k.u2b||c[1]),u2c:corOk(k.u2c||c[0])};
   eleven=f.elenco||null}
  if(eleven)eleven=Object.fromEntries(GRUPOS.map(g=>[g,(Array.isArray(eleven[g])?eleven[g]:[]).slice(0,80).filter(Array.isArray).map(j=>[texto(j[0]),inteiro(j[1]),texto(j[2],12),texto(j[3],20),inteiro(j[4]),Math.min(99,inteiro(j[5])),j[6]?1:0])]));
- const media=eleven?.Titulares.length?eleven.Titulares.reduce((t,j)=>t+(j[5]||70),0)/eleven.Titulares.length:0;
  return {meu,bot,escudo,kit,elenco:eleven,
-  estrelas:!media?0:media>=80?5:media>=75?4:media>=70?3:media>=65?2:1,
+  // uma estrela para cada título da Liga Portugal (primeira divisão)
+  estrelas:Math.min(20,e.titulos.filter(x=>x==='liga').length),
   nome:texto(e.nome),presidente:meu?(user.nome+' '+user.sobre).trim():bot?'Computador':texto(e.presidente,60),
   pontos:inteiro(e.pontos),nivel:nivelTime(e.pontos,e.titulos),titulos:e.titulos.length,
   torcida:bot?0:f.torcida===undefined?null:inteiro(f.torcida),
@@ -1241,7 +1241,7 @@ function desenharTime(){
  const t=timeAberto;if(!t)return;
  const voltar=no('button','‹ Voltar','tm-voltar');voltar.type='button';voltar.onclick=()=>{location.hash=timeVolta;show()};
  const topo=no('div','','tm-topo'),estrelas=no('span','★'.repeat(t.estrelas),'est');estrelas.setAttribute('aria-label',t.estrelas+' estrelas');
- topo.append(svgMini(t.escudo()),no('h2',t.nome),estrelas);
+ topo.append(svgMini(t.escudo()),no('h2',t.nome));if(t.estrelas)topo.append(estrelas);
  const abas_=no('div','','tm-abas');
  for(const [k,[rotulo,desenhoIcone]] of Object.entries(ICONES)){const b=no('button');b.type='button';b.setAttribute('aria-label',rotulo);b.setAttribute('aria-pressed',k===timeAba);
   b.innerHTML=`<svg viewBox="0 0 24 24">${desenhoIcone}</svg>`;b.onclick=()=>{timeAba=k;desenharTime()};abas_.append(b)}
