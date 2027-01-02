@@ -694,8 +694,9 @@ const sigla=n=>n.normalize('NFD').replace(/[^A-Za-z]/g,'').slice(0,3).toUpperCas
 // 18 jogadores para cada time do computador: 11 titulares e 7 reservas
 const numeroBot=nome=>{const i=Math.max(0,times.indexOf(nome));return i<16?i*18:1500+(i-16)*18};
 function elencoBot(nome){if(lance?.rival?.titulares&&lance.rival.adv===nome)return lance.rival.titulares;return Array.from({length:11},(_,k)=>nomeUnico(numeroBot(nome)+k))}
-function narrar(meu,gol){
- const eq=meu?elenco.Titulares.map(j=>j[0]):elencoBot(lance.adv),outro=meu?elencoBot(lance.adv):elenco.Titulares.map(j=>j[0]);
+function narrar(meu,gol,rnd=Math.random){
+ const sorteia=l=>l[Math.floor(rnd()*l.length)],meus=lance.pvp?.meus||elenco.Titulares.map(j=>j[0]);
+ const eq=meu?meus:elencoBot(lance.adv),outro=meu?elencoBot(lance.adv):meus;
  const linha=eq.slice(1),a=sorteia(linha),b=sorteia(linha.filter(x=>x!==a)),c=sorteia(linha.filter(x=>x!==b)),gk=eq[0],adversario=sorteia(outro.slice(1)),goleiro=outro[0];
  if(gol)return {autor:c,passe:b,linhas:[`${a} toca na frente para ${b}`,`${b} faz o lançamento para ${c}`,`GOOOOOOOOOOLLLLL! É de ${c}`]};
  return {linhas:sorteia([
@@ -710,7 +711,7 @@ const POS=['Goleiro','Zagueiro','Zagueiro','Lateral','Lateral','Volante','Meia',
 function bancoBot(nome){
  if(lance?.rival?.reservas.length&&lance.rival.adv===nome)return lance.rival.reservas;
  return ['Goleiro','Zagueiro','Lateral','Volante','Meia','Atacante','Atacante'].map((pos,i)=>[nomeUnico(numeroBot(nome)+11+i),12+i,pos])}
-const notaBase=nome=>{lance.notas[nome]??=4+Math.random()*5;const x=lance.gols[nome]||0,a=lance.passes[nome]||0;return Math.min(10,lance.notas[nome]+x+a/2).toLocaleString('pt-BR',{maximumFractionDigits:1})};
+const notaBase=nome=>{lance.notas[nome]??=4+(lance.pvp?semente(lance.pvp.id+nome):Math.random)()*5;const x=lance.gols[nome]||0,a=lance.passes[nome]||0;return Math.min(10,lance.notas[nome]+x+a/2).toLocaleString('pt-BR',{maximumFractionDigits:1})};
 function contar(meu,gol,n){
  const t=lance.stats[meu?0:1],texto=n.linhas.join(' ');
  if(gol){t.chutes++;t.nogol++;lance.gols[n.autor]=(lance.gols[n.autor]||0)+1;lance.passes[n.passe]=(lance.passes[n.passe]||0)+1;return}
@@ -755,8 +756,8 @@ function placarVivo(){
  $('v-selo').hidden=!!lance.fim;$('substituir').hidden=!!lance.fim;
  $('volta').hidden=!!lance.fim||location.hash==='#aovivo';
  escalacao()}
-function registrar(min,meu,gol){
- const n=narrar(meu,gol),li=document.createElement('li');li.className='lance';
+function registrar(min,meu,gol,rnd){
+ const n=narrar(meu,gol,rnd),li=document.createElement('li');li.className='lance';
  li.innerHTML=`<div class="minuto"><b>${min}'</b><small>${min<=45?'1º':'2º'} Tempo</small></div><div></div>`;
  const corpo=li.lastChild;
  contar(meu,gol,n);
@@ -765,8 +766,10 @@ function registrar(min,meu,gol){
  $('narracao').prepend(li)}
 function minuto(){
  const t=++lance.min,gols=lance.lances.filter(g=>g.min===t);
- for(const g of gols){g.meu?lance.gm++:lance.ga++;registrar(t,g.meu,true)}
- if(!gols.length&&(t===1||Math.random()<.45))registrar(t,Math.random()<.5,false);
+ const p=lance.pvp,quem=meu=>meu===!!p?.casa?'casa':'fora';
+ for(const g of gols){g.meu?lance.gm++:lance.ga++;registrar(t,g.meu,true,p&&semente(`${p.id}|${quem(g.meu)}|${g.meu?lance.gm:lance.ga}`))}
+ if(!gols.length){const rnd=p?semente(`${p.id}|${t}`):Math.random;
+  if(t===1||rnd()<.45){const daCasa=rnd()<.5;registrar(t,p?daCasa===p.casa:daCasa,false,rnd)}}
  if(t>=90){lance.fim=true;clearInterval(relogio);relogio=null;$('v-resumo').textContent=encerrar()}
   if(!lance.fim)guardarLance();
  placarVivo()}
@@ -824,7 +827,7 @@ function jogo(adv,tipo,ingresso,quando,direto,pvp){
  am.aovivo={adv,tipo,eu,ele,publico,renda,quando:quando||Date.now(),rival,estadio};gravar('sm-amistoso',am);
  if(direto)return encerrar();
  const sortearMin=meu=>({meu,min:1+Math.floor(Math.random()*90)});
- lance={adv,rival,forcas,tatica:nomeTatica(),sairam:[],iniciais:elenco.Titulares.map(j=>j[0]),notas:{},forma:{},gols:{},passes:{},stats:[{chutes:0,nogol:0,escanteios:0},{chutes:0,nogol:0,escanteios:0}],min:0,gm:0,ga:0,fim:false,lances:minutos||[...Array.from({length:eu},()=>sortearMin(true)),...Array.from({length:ele},()=>sortearMin(false))]};
+ lance={adv,rival,pvp:pvp?{id:pvp.id,casa:pvp.casa,meus:elenco.Titulares.map(j=>j[0])}:null,forcas,tatica:nomeTatica(),sairam:[],iniciais:elenco.Titulares.map(j=>j[0]),notas:{},forma:{},gols:{},passes:{},stats:[{chutes:0,nogol:0,escanteios:0},{chutes:0,nogol:0,escanteios:0}],min:0,gm:0,ga:0,fim:false,lances:minutos||[...Array.from({length:eu},()=>sortearMin(true)),...Array.from({length:ele},()=>sortearMin(false))]};
  $('narracao').replaceChildren();$('tr-msg').textContent='';$('v-resumo').textContent='';
  $('v-local').textContent=`Força ${forcas[0]} × ${forcas[1]} · ${estadio} · Público: ${publico.toLocaleString('pt-BR')} · Renda: ${renda.toLocaleString('pt-BR')} Ω`;
  location.hash='aovivo';show();placarVivo();guardarLance();relogio=setInterval(minuto,passo);return ''}
@@ -1433,6 +1436,7 @@ async function pvpRodar(){
  const agora=Date.now(),c=meusConvites().find(x=>x.resp?.ok&&x.quando<=agora&&x.quando>agora-7*864e5&&!pvpDados().jogados.includes(x.id));
  if(!c)return;
  buscandoRival=true;
+ try{await bancoTimes.doc('perfis/'+meuId).set(minhaFicha())}catch(e){}
  let ficha=null;try{const r=await bancoTimes.doc('perfis/'+c.outro).get();if(r?.exists)ficha=r.data()}catch(e){}
  buscandoRival=false;
  if(relogio||am.aovivo)return;
