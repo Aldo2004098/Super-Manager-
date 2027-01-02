@@ -405,7 +405,17 @@ const escudos=[
  (a,b,c)=>base(a,c)+`<path fill="${b}" d="M16 8h20l48 52-8 16z"/>`,
  (a,b,c)=>`<circle cx="50" cy="50" r="46" fill="${a}" stroke="${c}" stroke-width="5"/><path fill="${b}" d="M50 50V7a43 43 0 0 1 43 43zM50 50v43A43 43 0 0 1 7 50z"/>`,
  (a,b,c)=>`<ellipse cx="50" cy="50" rx="34" ry="46" fill="${a}" stroke="${c}" stroke-width="5"/><path stroke="${b}" stroke-width="12" d="M50 7v86M19 50h62"/>`,
- (a,b,c)=>base(a,c)+`<path fill="${b}" d="M50 8h34v52q-4 24-34 32z"/><path fill="${c}" d="M30 30l8 8 12-16 12 16 8-8-4 24H34z"/>`];
+ (a,b,c)=>base(a,c)+`<path fill="${b}" d="M50 8h34v52q-4 24-34 32z"/><path fill="${c}" d="M30 30l8 8 12-16 12 16 8-8-4 24H34z"/>`,
+ // coroa em cima, escudo dividido ao meio
+ (a,b,c)=>`<path fill="${c}" stroke="#0007" stroke-width="1" d="M37 20l-3-12 9 6 7-10 7 10 9-6-3 12z"/><circle cx="34" cy="7" r="3" fill="${c}"/><circle cx="50" cy="4" r="3" fill="${c}"/><circle cx="66" cy="7" r="3" fill="${c}"/><path fill="${b}" d="M22 23h28v74C35 97 22 65 22 23z"/><path fill="${a}" d="M50 23h28c0 42-13 74-28 74z"/><path fill="none" stroke="#111" stroke-width="1.5" d="M22 23h56c0 42-13 74-28 74S22 65 22 23z"/>`,
+ // três listras em pé
+ (a,b,c)=>`<path fill="${a}" d="M17 4h22v91C24 91 17 75 17 55z"/><path fill="${b}" d="M39 4h22v91H39z"/><path fill="${c}" d="M61 4h22v51c0 20-7 36-22 40z"/><path fill="none" stroke="#111" stroke-width="3" d="M17 4h66v51c0 26-12 41-26 41H43C29 96 17 81 17 55z"/>`,
+ // quadrado com faixa em cima e três listras
+ (a,b,c)=>`<rect x="4" y="4" width="92" height="92" rx="5" fill="#fff" stroke="#111" stroke-width="3"/><path fill="${c}" d="M8 8h84v33H8z"/><path fill="${a}" d="M8 44h27v48H8z"/><path fill="${b}" d="M36 44h28v48H36z"/><path fill="${c}" d="M65 44h27v48H65z"/>`,
+ // bandeira dentro de anéis
+ (a,b,c)=>`<circle cx="50" cy="50" r="48" fill="${a}"/><circle cx="50" cy="50" r="45.5" fill="${b}"/><circle cx="50" cy="50" r="43.5" fill="${a}"/><circle cx="50" cy="50" r="28" fill="${b}"/><circle cx="50" cy="50" r="26" fill="${a}"/><circle cx="50" cy="50" r="24" fill="${b}"/><path fill="${c}" d="M31 28a5 5 0 1 1 7 5c11-4 18 7 35 1v29c-16 10-24-3-36 3v8h-5V32z"/>`];
+// os times do computador continuam usando só os escudos antigos, para não mudarem de cara
+const ESCUDOS_BOT=8;
 const padrao={nome:'Davi Fc',estadio:'Estádio Nacional Maria Laene',ingresso:50,insta:'',c1:'#1d35b8',c2:'#d4202e',c3:'#ffffff',escudo:0,u1a:'#1d35b8',u1b:'#d4202e',u2a:'#ffffff',u2b:'#d4202e',u2c:'#1d35b8'};
 let clube={...padrao},escolha=0;
 try{Object.assign(clube,JSON.parse(localStorage.getItem('sm-clube'))||{})}catch(e){}
@@ -479,7 +489,7 @@ if(jogador){times[jogador.i]='Davi Fc';mensagens.length=0}
 // escudo de cada time na tabela; o do usuário acompanha o que ele escolher
 const coresBot=[['#b3122b','#fff','#111'],['#0b4ea2','#fff','#f2c200'],['#c8102e','#f2c200','#111'],['#0a7a3b','#fff','#111'],['#111111','#f2c200','#fff'],['#5b2a86','#fff','#111'],['#e8720c','#111','#fff'],['#0e8c8c','#fff','#111']];
 function escudoLiga(t,i){
- const dentro=!t?'<use href="#daf"/>':t==='RAF'?'<use href="#raf"/>':desenho(1+(i%(escudos.length-1)),...coresBot[i%coresBot.length]);
+ const dentro=!t?'<use href="#daf"/>':t==='RAF'?'<use href="#raf"/>':desenho(1+(i%ESCUDOS_BOT),...coresBot[i%coresBot.length]);
  return `<svg class="mini" viewBox="0 0 100 100" aria-hidden="true">${dentro}</svg>`}
 $('classif').innerHTML=times.slice(0,16).map((t,i)=>`<tr class="${t?'':'meu'}"><td>${i+1}. ${escudoLiga(t,i)} <span class="${t?'':'js-nome'}">${t||''}</span>${t?' <small title="Time do computador">🤖</small>':''}</td>${'<td>0</td>'.repeat(6)}</tr>`).join('');
 aplicar();
@@ -1288,7 +1298,7 @@ function montarTime(e,ficha){
  let escudo,kit,eleven;
  if(meu){escudo=()=>'<use href="#daf"/>';kit=f.kit;eleven=f.elenco}
  else if(bot){const c=coresBot[e.i%coresBot.length];
-  escudo=()=>e.t==='RAF'?'<use href="#raf"/>':desenho(1+(e.i%(escudos.length-1)),...c);
+  escudo=()=>e.t==='RAF'?'<use href="#raf"/>':desenho(1+(e.i%ESCUDOS_BOT),...c);
   kit={u1a:c[0],u1b:c[1],u2a:'#ffffff',u2b:c[0],u2c:c[1]};eleven=plantelBot(e.t)}
  else{const c=[corOk(d.c1),corOk(d.c2),corOk(d.c3)];escudo=()=>desenho(inteiro(d.escudo),...c);
   const k=f.kit||{};kit={u1a:corOk(k.u1a||c[0]),u1b:corOk(k.u1b||c[1]),u2a:corOk(k.u2a||'#ffffff'),u2b:corOk(k.u2b||c[1]),u2c:corOk(k.u2c||c[0])};
@@ -1313,7 +1323,7 @@ function abaInicio(t){
  const u=t.ultima,ultima=quadro('Última partida');
  if(u&&u.adv){const adv=texto(u.adv),i=Math.max(1,times.indexOf(adv)),placar=no('div','','score');
   const lado=(crest,nome)=>{const d=no('div');d.append(crest,sigla(nome));return d};
-  placar.append(lado(svgMini(t.escudo()),t.nome),no('b',`${inteiro(u.eu)} × ${inteiro(u.ele)}`),lado(svgMini(Array.isArray(u.rival?.cores)?desenho(inteiro(u.rival.escudo),...u.rival.cores.map(corOk)):adv==='RAF'?'<use href="#raf"/>':desenho(1+(i%(escudos.length-1)),...coresBot[i%coresBot.length])),adv));
+  placar.append(lado(svgMini(t.escudo()),t.nome),no('b',`${inteiro(u.eu)} × ${inteiro(u.ele)}`),lado(svgMini(Array.isArray(u.rival?.cores)?desenho(inteiro(u.rival.escudo),...u.rival.cores.map(corOk)):adv==='RAF'?'<use href="#raf"/>':desenho(1+(i%ESCUDOS_BOT),...coresBot[i%coresBot.length])),adv));
   ultima.append(no('div','Amistoso · '+texto(u.data,30),'meta'),placar,no('div',texto(u.estadio,60),'meta'))}
  else ultima.append(no('div','Nenhuma partida ainda.','meta'));
  return [quadro('Informações gerais',dados([['País',`${LIGAS[t.liga].bandeira} ${LIGAS[t.liga].pais}`],['Equipe',t.nome],['Presidente',t.presidente],['Grupo','Nenhum'],['Data de fundação',t.fundacao],['Patrocínio','Nenhum'],['Nível',t.nivel],['Pontos no ranking',t.pontos.toLocaleString('pt-BR')],['Instagram',instaDe(t)]])),
@@ -1519,7 +1529,7 @@ if(jogador)$('proxima').hidden=true;
    try{await vaga.set({uid,time,presidente:[nome,...resto].join(' ')});
     for(const id in dono)if(dono[id]===uid&&id!=='t'+i)await db.doc('vagas/'+id).delete()}catch(erro){}}
   for(const k of Object.keys(localStorage))if(k.startsWith('sm-'))localStorage.removeItem(k);
-  const n=escudos.length-1,cores=[['#b3122b','#fff','#111'],['#0b4ea2','#fff','#f2c200'],['#c8102e','#f2c200','#111'],['#0a7a3b','#fff','#111'],['#111111','#f2c200','#fff'],['#5b2a86','#fff','#111'],['#e8720c','#111','#fff'],['#0e8c8c','#fff','#111']][i%8];
+  const n=ESCUDOS_BOT,cores=[['#b3122b','#fff','#111'],['#0b4ea2','#fff','#f2c200'],['#c8102e','#f2c200','#111'],['#0a7a3b','#fff','#111'],['#111111','#f2c200','#fff'],['#5b2a86','#fff','#111'],['#e8720c','#111','#fff'],['#0e8c8c','#fff','#111']][i%8];
   gravar('sm-jogador',{i,time,fundado:Date.now()});
   gravar('sm-clube',{...padrao,nome:time,estadio:'Estádio '+time,insta:'',escudo:1+(i%n),c1:cores[0],c2:cores[1],c3:cores[2]});
   gravar('sm-user',{nome,sobre:resto.join(' '),nasc:''});
