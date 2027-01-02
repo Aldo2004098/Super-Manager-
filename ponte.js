@@ -213,6 +213,11 @@
         const v = Number(a.dados.valor) || 0;
         gravarLocal('sm-caixa2', lerLocal('sm-caixa2', 0) + v);
         texto = 'O ADM adicionou ' + milhoes(v) + ' ao seu caixa.';
+      } else if (a.tipo === 'torcida') {
+        const v = Number(a.dados.valor) || 0, am = lerLocal('sm-amistoso', { torcida: 0, hist: [] });
+        am.torcida = (am.torcida || 0) + v;
+        gravarLocal('sm-amistoso', am);
+        texto = 'O ADM adicionou ' + v.toLocaleString('pt-BR') + ' torcedores ao seu time.';
       } else {
         const lista = lerLocal('sm-contratados', []), j = a.dados.jogador;
         if (!Array.isArray(j)) continue;
@@ -268,7 +273,7 @@
       sb.from('modelos').select('id,dados').order('id')
     ]);
     if (rk.error || ban.error || mod.error) { aviso.textContent = 'Não deu para carregar. Feche e tente de novo.'; return; }
-    aviso.textContent = 'O dinheiro e os jogadores chegam quando o dono do time abrir o jogo.';
+    aviso.textContent = 'O dinheiro, a torcida e os jogadores chegam quando o dono do time abrir o jogo.';
 
     async function enviar(pedido, certo) {
       aviso.textContent = 'Enviando…';
@@ -294,6 +299,14 @@
       const outro = el('button', 'Enviar valor', B);
       outro.onclick = () => { const v = Math.round(Number(quanto.value) * 1e6); if (v > 0 && v <= 1e10) dar(v); else aviso.textContent = 'Digite de 1 a 10000 milhões.'; };
       c.append(cem, campo('Outro valor, em milhões', quanto), outro);
+      const fas = entradaDe('number', '10000', { min: 1, max: 10000000 });
+      const porFas = el('button', 'Adicionar torcida', B);
+      porFas.onclick = () => {
+        const v = Math.round(Number(fas.value));
+        if (v > 0 && v <= 1e7) enviar(() => sb.from('acoes').insert({ alvo: t.id, tipo: 'torcida', dados: { valor: v } }), v.toLocaleString('pt-BR') + ' torcedores enviados para ' + t.data.time + '.');
+        else aviso.textContent = 'Digite de 1 a 10.000.000 torcedores.';
+      };
+      c.append(campo('Torcedores para adicionar', fas), porFas);
       if (t.id !== eu) {
         const banir = el('button', 'Banir', PERIGO);
         banir.onclick = () => confirmar(async () => {
