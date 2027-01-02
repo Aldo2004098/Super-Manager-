@@ -147,7 +147,7 @@ td button{padding:0;font-weight:600}
  <section><h2>Última partida</h2><div id="ultima"><div class="meta">Nenhuma partida ainda.</div></div></section>
  <section id="proxima"><h2>Próxima partida</h2><div class="meta">Liga Portugal · 28/12/2026 18:00</div>
   <div class="score"><div><svg><use href="#daf"/></svg>DAF</div><b>×</b><div><svg><use href="#raf"/></svg>RAF</div></div><div class="meta js-estadio">Estádio Nacional Maria Laene</div></section>
- <section><h2>Campeonatos atuais</h2><ul><li><button class="linha" data-go="liga"><span>🇵🇹 Liga Portugal</span><span>Ver liga ›</span></button></li></ul></section>
+ <section><h2>Campeonatos atuais</h2><ul><li><button class="linha" data-go="liga"><span id="minha-liga">🇵🇹 Liga Portugal</span><span>Ver liga ›</span></button></li></ul></section>
  <section><h2>Títulos</h2><div class="meta">Nenhum título ainda.</div></section>
 </div>
 
@@ -209,7 +209,8 @@ td button{padding:0;font-weight:600}
  <div id="confirma" hidden><p>Isso apaga os dados salvos deste jogo neste celular. Não dá para desfazer.</p><button class="acao" id="sim" style="background:var(--red)">Apagar tudo</button> <button id="nao">Voltar</button></div></section></div>
 
 <div class="view" id="v-liga" hidden>
- <section><h2>🇵🇹 Liga Portugal</h2><div class="ed">Primeira liga do Super Manager · Temporada 1 · 16 times</div></section>
+ <div class="subs" id="ligas"><button type="button" data-liga="pt">🇵🇹 Portugal</button><button type="button" data-liga="br">🇧🇷 Brasil</button></div>
+ <section><h2 id="liga-nome">🇵🇹 Liga Portugal</h2><div class="ed">Primeira divisão do Super Manager · Temporada 1 · 16 times</div></section>
  <div class="tbl"><table><thead><tr><th>Time</th><th title="Pontos">P</th><th title="Jogos">J</th><th title="Vitórias">V</th><th title="Empates">E</th><th title="Derrotas">D</th><th title="Saldo de gols">SG</th></tr></thead><tbody id="classif"></tbody></table></div>
 </div>
 
@@ -360,7 +361,7 @@ try{const s=JSON.parse(localStorage.getItem('sm-elenco'));if(s&&s.Titulares.leng
 try{const conta=localStorage.getItem('conta-dono'),vaga=JSON.parse(localStorage.getItem('sm-jogador'));
  if(conta&&conta!=='0eb48de5-c03a-45f4-8993-23515b8814cd'&&vaga){
   const iniciais=['Umberto Godín','Omar Moulin','Paolo Omelette','Ricardo Mercier','Zinedine Louis','Marius van Gaal','Kylian Bragança','Giorgian Pires','Bebeto Lang','Jorge Álvarez','Javier Braun','Nilo Barreto','Teo Vidal','Ivo Sampaio','Luan Ferraz','Dario Conti','Breno Tavares','Hugo Marchand','Caio Nunes','Rui Paiva'];
-  const novos=iniciais.map((n,k)=>[JSON.stringify(n),JSON.stringify(nomeUnico(300+vaga.i*30+k))]);
+  const novos=iniciais.map((n,k)=>[JSON.stringify(n),JSON.stringify(nomeUnico((vaga.i<16?300+vaga.i*30:2500+(vaga.i-16)*30)+k))]);
   const renomear=t=>novos.reduce((x,[a,b])=>x.split(a).join(b),t);
   for(const k of Object.keys(localStorage))if(k.startsWith('sm-')){const v=localStorage.getItem(k),n=renomear(v);if(n!==v)localStorage.setItem(k,n)}
   Object.assign(elenco,JSON.parse(renomear(JSON.stringify(elenco))));
@@ -463,20 +464,26 @@ $('sim').onclick=()=>{try{for(const k of ['sm-user','sm-prefs','sm-lidas','sm-cl
 
 // liga: começa zerada; os adversários são times de exemplo
 const times=[null,'RAF','Dragões do Porto','Águias da Luz','Leões de Alvalade','Guerreiros do Minho','Conquistadores','Marítimo Azul','Estrela do Sul','União Serrana','Navegadores FC','Falcões de Braga','Real Algarve','Académico da Serra','Vitória do Norte','Tubarões de Setúbal'];
+// Liga Brasil: times do computador nas vagas 16 a 31 (de 1 a 15 são os de Portugal)
+const TIMES_BR=['Tucanos de Belém','Onça Pintada FC','Jangada FC','Sertão Atlético','Serra Gaúcha EC','Araras do Cerrado','Porto Manaus','Maré Alta FC','Capivaras FC','Ipê Amarelo EC','Vitória-Régia FC','Carcará do Piauí','Boto Rosa EC','Buriti FC','Pampa Real','Canavial AC'];
+times.push(...TIMES_BR);
+const LIGAS={pt:{nome:'Liga Portugal',pais:'Portugal',bandeira:'🇵🇹',reserva:'Unidos do Douro'},br:{nome:'Liga Brasil',pais:'Brasil',bandeira:'🇧🇷',reserva:'Unidos da Lapa'}};
+const ligaDaVaga=i=>i>=16?'br':'pt';
 const jogador=(()=>{try{return JSON.parse(localStorage.getItem('sm-jogador'))}catch(e){return null}})();
+const minhaLiga=jogador?ligaDaVaga(jogador.i):'pt';
 if(jogador){times[jogador.i]='Davi Fc';mensagens.length=0}
 // escudo de cada time na tabela; o do usuário acompanha o que ele escolher
 const coresBot=[['#b3122b','#fff','#111'],['#0b4ea2','#fff','#f2c200'],['#c8102e','#f2c200','#111'],['#0a7a3b','#fff','#111'],['#111111','#f2c200','#fff'],['#5b2a86','#fff','#111'],['#e8720c','#111','#fff'],['#0e8c8c','#fff','#111']];
 function escudoLiga(t,i){
  const dentro=!t?'<use href="#daf"/>':t==='RAF'?'<use href="#raf"/>':desenho(1+(i%(escudos.length-1)),...coresBot[i%coresBot.length]);
  return `<svg class="mini" viewBox="0 0 100 100" aria-hidden="true">${dentro}</svg>`}
-$('classif').innerHTML=times.map((t,i)=>`<tr class="${t?'':'meu'}"><td>${i+1}. ${escudoLiga(t,i)} <span class="${t?'':'js-nome'}">${t||''}</span>${t?' <small title="Time do computador">🤖</small>':''}</td>${'<td>0</td>'.repeat(6)}</tr>`).join('');
+$('classif').innerHTML=times.slice(0,16).map((t,i)=>`<tr class="${t?'':'meu'}"><td>${i+1}. ${escudoLiga(t,i)} <span class="${t?'':'js-nome'}">${t||''}</span>${t?' <small title="Time do computador">🤖</small>':''}</td>${'<td>0</td>'.repeat(6)}</tr>`).join('');
 aplicar();
 
 // amistoso: placar sorteado; vitória traz de 2 mil a 5 mil torcedores
 let am=ler('sm-amistoso',{torcida:0,hist:[]});
 // força de cada bot (média do time)
-const forcaBot={'RAF':70,'Dragões do Porto':69,'Águias da Luz':68,'Leões de Alvalade':70,'Guerreiros do Minho':69,'Conquistadores':68,'Marítimo Azul':70,'Estrela do Sul':69,'União Serrana':68,'Navegadores FC':70,'Falcões de Braga':69,'Real Algarve':68,'Académico da Serra':70,'Vitória do Norte':69,'Tubarões de Setúbal':68};
+const forcaBot={...Object.fromEntries(TIMES_BR.map((n,k)=>[n,68+k%3])),'RAF':70,'Dragões do Porto':69,'Águias da Luz':68,'Leões de Alvalade':70,'Guerreiros do Minho':69,'Conquistadores':68,'Marítimo Azul':70,'Estrela do Sul':69,'União Serrana':68,'Navegadores FC':70,'Falcões de Braga':69,'Real Algarve':68,'Académico da Serra':70,'Vitória do Norte':69,'Tubarões de Setúbal':68};
 const minhaForca=()=>Math.round(elenco.Titulares.reduce((t,j)=>t+(j[8]||70),0)/11);
 // placar justo: time 80+ contra time abaixo de 80 sempre vence; nos outros casos
 // pesam a diferença de força e a vantagem de quem joga em casa
@@ -497,11 +504,11 @@ function amistosos(){
 amistosos();
 
 // campeonatos: temporada no formato ano.mês
-const campeonatos=[{nome:'Liga Portugal',tipo:'Liga',pais:'Portugal',ano:'2026',mes:'12',sit:'atual',ir:'liga'}];
+const campeonatos=Object.entries(LIGAS).map(([liga,l])=>({nome:l.nome,tipo:'Liga',pais:l.pais,ano:'2026',mes:'12',sit:'atual',ir:'liga',liga}));
 for(let m=1;m<=12;m++)$('b-mes').add(new Option(m,m));
 function buscar(){
  const r=campeonatos.filter(c=>['sit','tipo','pais','ano','mes'].every(k=>!$('b-'+k).value||$('b-'+k).value===c[k]));
- $('achados').innerHTML=r.map(c=>`<li><button class="linha" data-go="${c.ir}"><span>${c.nome} · ${c.ano}.${c.mes} (${c.sit})</span><span>Ver ›</span></button></li>`).join('')||'<li>Nenhum campeonato encontrado.</li>'}
+ $('achados').innerHTML=r.map(c=>`<li><button class="linha" data-go="${c.ir}" data-liga="${c.liga}"><span>${c.nome} · ${c.ano}.${c.mes} (${c.sit})</span><span>Ver ›</span></button></li>`).join('')||'<li>Nenhum campeonato encontrado.</li>'}
 document.querySelectorAll('[data-kit]').forEach(e=>e.oninput=()=>{clube[e.dataset.kit]=e.value;gravar('sm-clube',clube);aplicar();amistosos()});
 $('fbusca').onsubmit=e=>{e.preventDefault();buscar()};buscar();
 aplicar();
@@ -521,7 +528,7 @@ function anunciar(){
 function feed(){
  anunciar();
  const posts=[...(am.noticias||[]),...am.hist.map(t=>['Amistoso',`Fim de jogo: ${t}.`]),
-  ['28/12/2026',`A Liga Portugal, primeira liga do Super Manager, está criada. O ${clube.nome} está dentro!`],
+  ['28/12/2026',`A ${LIGAS[minhaLiga].nome} do Super Manager está criada. O ${clube.nome} está dentro!`],
   ['28/12/2026',`Nasce um clube: ${clube.nome} é fundado.`]];
  $('v-feed').replaceChildren(...posts.map(([quando,texto])=>{
   const s=document.createElement('section');s.className='post';
@@ -685,7 +692,7 @@ let passo=2000,relogio=null,lance=null;
 const sorteia=l=>l[Math.floor(Math.random()*l.length)];
 const sigla=n=>n.normalize('NFD').replace(/[^A-Za-z]/g,'').slice(0,3).toUpperCase();
 // 18 jogadores para cada time do computador: 11 titulares e 7 reservas
-const numeroBot=nome=>Math.max(0,times.indexOf(nome))*18;
+const numeroBot=nome=>{const i=Math.max(0,times.indexOf(nome));return i<16?i*18:1500+(i-16)*18};
 function elencoBot(nome){if(lance?.rival?.titulares&&lance.rival.adv===nome)return lance.rival.titulares;return Array.from({length:11},(_,k)=>nomeUnico(numeroBot(nome)+k))}
 function narrar(meu,gol){
  const eq=meu?elenco.Titulares.map(j=>j[0]):elencoBot(lance.adv),outro=meu?elencoBot(lance.adv):elenco.Titulares.map(j=>j[0]);
@@ -1202,9 +1209,10 @@ function telaRanking(){
   .filter(e=>!e.t||!(ocupados.has(e.t)||(reservadas['t'+e.i]&&reservadas['t'+e.i]!==meuId)||(jogador&&e.i===jogador.i)))
   .concat(outros.map(d=>({d,t:d.time,nome:String(d.time).slice(0,40),pontos:+d.pontos||0,titulos:Array.isArray(d.titulos)?d.titulos:[],presidente:String(d.presidente||'').slice(0,60)})))
   .sort((a,b)=>b.pontos-a.pontos||(a.t===null?-1:b.t===null?1:a.nome.localeCompare(b.nome,'pt')));
- // a liga sempre tem 16: a vaga que sobra fica com um robô
- if(lista.length<16)lista.push({t:'Unidos do Douro',i:3,nome:'Unidos do Douro',pontos:0,titulos:[]});
- telaLiga(lista);
+ for(const e of lista)e.liga=e.d?(e.d.liga==='br'?'br':'pt'):e.t?ligaDaVaga(e.i):minhaLiga;
+ // cada liga sempre tem pelo menos 16: a vaga que sobra fica com um robô
+ for(const [liga,l] of Object.entries(LIGAS))if(lista.filter(e=>e.liga===liga).length<16)lista.push({t:l.reserva,i:liga==='br'?19:3,nome:l.reserva,pontos:0,titulos:[],liga});
+ ultimaLista=lista;telaLiga(lista);
  const th=x=>{const c=document.createElement('th');c.textContent=x;return c};
  const cab=document.createElement('tr');cab.append(th('#'),th('Equipe'),th('Pontos'));
  $('rk').replaceChildren(cab,...lista.map((e,p)=>{
@@ -1233,7 +1241,7 @@ function minhaFicha(){
   ultima:u?{adv:u.adv,eu:u.eu,ele:u.ele,data:u.data,estadio:u.estadio||clube.estadio,rival:u.rival?{escudo:u.rival.escudo,cores:u.rival.cores}:null}:null}}
 // elenco dos times do computador: os mesmos nomes que aparecem nas partidas, força de 68 a 70
 function plantelBot(nome){
- const d=[...nome].reduce((x,c)=>x+c.charCodeAt(0),0),paises=['Portugal','Brasil','Espanha','Argentina','França','Itália'];
+ const d=[...nome].reduce((x,c)=>x+c.charCodeAt(0),0),paises=TIMES_BR.includes(nome)||nome===LIGAS.br.reserva?['Brasil','Brasil','Brasil','Brasil','Argentina','Brasil']:['Portugal','Brasil','Espanha','Argentina','França','Itália'];
  const um=(n,num,pos,k)=>[n,num,pos,paises[(d+k)%paises.length],19+(d+k*5)%14,68+(d+k)%3,0];
  return {Titulares:elencoBot(nome).map((n,k)=>um(n,k+1,POS[k],k)),
   Reservas:bancoBot(nome).map(([n,num,pos],k)=>um(n,num,pos,k+11)),
@@ -1250,8 +1258,8 @@ function montarTime(e,ficha){
   const k=f.kit||{};kit={u1a:corOk(k.u1a||c[0]),u1b:corOk(k.u1b||c[1]),u2a:corOk(k.u2a||'#ffffff'),u2b:corOk(k.u2b||c[1]),u2c:corOk(k.u2c||c[0])};
   eleven=f.elenco||null}
  if(eleven)eleven=Object.fromEntries(GRUPOS.map(g=>[g,(Array.isArray(eleven[g])?eleven[g]:[]).slice(0,80).filter(Array.isArray).map(j=>[texto(j[0]),inteiro(j[1]),texto(j[2],12),texto(j[3],20),inteiro(j[4]),Math.min(99,inteiro(j[5])),j[6]?1:0])]));
- return {meu,bot,escudo,kit,elenco:eleven,
-  // uma estrela para cada título da Liga Portugal (primeira divisão)
+ return {meu,bot,liga:e.liga||minhaLiga,escudo,kit,elenco:eleven,
+  // uma estrela para cada título de liga (primeira divisão)
   estrelas:Math.min(20,e.titulos.filter(x=>x==='liga').length),
   nome:texto(e.nome),presidente:meu?(user.nome+' '+user.sobre).trim():bot?'Computador':texto(e.presidente,60),
   pontos:inteiro(e.pontos),nivel:nivelTime(e.pontos,e.titulos),titulos:e.titulos.length,
@@ -1271,7 +1279,7 @@ function abaInicio(t){
   placar.append(lado(svgMini(t.escudo()),t.nome),no('b',`${inteiro(u.eu)} × ${inteiro(u.ele)}`),lado(svgMini(Array.isArray(u.rival?.cores)?desenho(inteiro(u.rival.escudo),...u.rival.cores.map(corOk)):adv==='RAF'?'<use href="#raf"/>':desenho(1+(i%(escudos.length-1)),...coresBot[i%coresBot.length])),adv));
   ultima.append(no('div','Amistoso · '+texto(u.data,30),'meta'),placar,no('div',texto(u.estadio,60),'meta'))}
  else ultima.append(no('div','Nenhuma partida ainda.','meta'));
- return [quadro('Informações gerais',dados([['País','🇵🇹 Portugal'],['Equipe',t.nome],['Presidente',t.presidente],['Grupo','Nenhum'],['Data de fundação','28/12/2026'],['Patrocínio','Nenhum'],['Nível',t.nivel],['Pontos no ranking',t.pontos.toLocaleString('pt-BR')],['Instagram',instaDe(t)]])),
+ return [quadro('Informações gerais',dados([['País',`${LIGAS[t.liga].bandeira} ${LIGAS[t.liga].pais}`],['Equipe',t.nome],['Presidente',t.presidente],['Grupo','Nenhum'],['Data de fundação','28/12/2026'],['Patrocínio','Nenhum'],['Nível',t.nivel],['Pontos no ranking',t.pontos.toLocaleString('pt-BR')],['Instagram',instaDe(t)]])),
   ultima,quadro('Próxima partida',no('div','Nenhuma partida agendada no momento.','meta')),
   quadro('Títulos',no('div',t.titulos?String(t.titulos):'Nenhum título ainda.','meta'))]}
 function abaIdentidade(t){
@@ -1325,9 +1333,13 @@ function abrePerfil(tr,e){
 // se a página for recarregada em cima de um time, volta para a liga
 addEventListener('hashchange',()=>{if(location.hash==='#time'&&!timeAberto)location.hash='liga'});
 if(location.hash==='#time')location.hash='liga';
+let ligaVista=minhaLiga,ultimaLista=[];
+addEventListener('click',e=>{const b=e.target.closest?.('[data-liga]');if(b){ligaVista=b.dataset.liga==='br'?'br':'pt';telaLiga(ultimaLista)}});
 function telaLiga(lista){
  const ordem=e=>!e.t?0:e.d?1:2;
- $('classif').replaceChildren(...[...lista].sort((a,b)=>ordem(a)-ordem(b)||a.nome.localeCompare(b.nome,'pt')).map((e,p)=>{
+ $('liga-nome').textContent=`${LIGAS[ligaVista].bandeira} ${LIGAS[ligaVista].nome}`;
+ for(const b of $('ligas').children)b.setAttribute('aria-pressed',b.dataset.liga===ligaVista);
+ $('classif').replaceChildren(...lista.filter(e=>e.liga===ligaVista).sort((a,b)=>ordem(a)-ordem(b)||a.nome.localeCompare(b.nome,'pt')).map((e,p)=>{
   const tr=document.createElement('tr'),td=document.createElement('td');tr.className=e.t?'':'meu';
   td.innerHTML=`${p+1}. ${e.d?`<svg class="mini" viewBox="0 0 100 100" aria-hidden="true">${desenho(Math.trunc(+e.d.escudo)||0,corOk(e.d.c1),corOk(e.d.c2),corOk(e.d.c3))}</svg>`:escudoLiga(e.t,e.i)} <span></span>`;
   const nome=td.querySelector('span:last-of-type');nome.textContent=e.nome;nome.className=e.t?'tm-link':'tm-link js-nome';
@@ -1335,6 +1347,9 @@ function telaLiga(lista){
   tr.append(td);for(let k=0;k<6;k++)tr.insertCell().textContent='0';
   abrePerfil(tr,e);
   return tr}))}
+$('minha-liga').textContent=`${LIGAS[minhaLiga].bandeira} ${LIGAS[minhaLiga].nome}`;
+$('minha-liga').closest('button').dataset.liga=minhaLiga;
+document.querySelectorAll('#v-inicio dd').forEach(d=>{if(d.textContent==='🇵🇹 Portugal')d.textContent=`${LIGAS[minhaLiga].bandeira} ${LIGAS[minhaLiga].pais}`});
 telaRanking();addEventListener('hashchange',telaRanking);
 // liga o ranking compartilhado; cada pessoa só grava a própria linha
 (async()=>{
@@ -1348,7 +1363,7 @@ telaRanking();addEventListener('hashchange',telaRanking);
   if(ocupado)return;ocupado=true;
   try{
    const antes=await minha.get(),velho=antes.exists?antes.data():null;
-   const novo={uid:meuId,dono:!jogador,time:clube.nome,presidente:user.nome+' '+user.sobre,pontos:Math.max(am.pontos||0,+velho?.pontos||0),titulos:am.titulos||[],escudo:clube.escudo,c1:clube.c1,c2:clube.c2,c3:clube.c3,estadio:clube.estadio||'',lugares:capacidade,insta:clube.insta||''};
+   const novo={uid:meuId,dono:!jogador,time:clube.nome,presidente:user.nome+' '+user.sobre,pontos:Math.max(am.pontos||0,+velho?.pontos||0),titulos:am.titulos||[],escudo:clube.escudo,c1:clube.c1,c2:clube.c2,c3:clube.c3,estadio:clube.estadio||'',lugares:capacidade,insta:clube.insta||'',liga:minhaLiga};
    const texto=JSON.stringify(novo);
    if(texto!==gravado&&(!velho||Object.keys(novo).some(k=>JSON.stringify(velho[k])!==JSON.stringify(novo[k]))))await minha.set(novo);
    gravado=texto}catch(e){}
@@ -1446,7 +1461,8 @@ if(jogador)$('proxima').hidden=true;
  const vagas=db?await limite(db.collection('vagas').get()):null,dono={};
  for(const d of vagas?.docs||[])dono[d.id]=d.data().uid;
  const bots=times.map((t,i)=>({t,i})).filter(x=>x.t);
- for(const {t,i} of bots){const de=dono['t'+i],o=new Option(de&&de!==uid?`${t} (ocupado)`:t,i);o.disabled=!!de&&de!==uid;$('as-time').add(o);if(de&&de===uid)o.selected=true}
+ const grupos=Object.fromEntries(Object.entries(LIGAS).map(([k,l])=>{const g=document.createElement('optgroup');g.label=`${l.bandeira} ${l.nome}`;$('as-time').append(g);return [k,g]}));
+ for(const {t,i} of bots){const de=dono['t'+i],o=new Option(de&&de!==uid?`${t} (ocupado)`:t,i);o.disabled=!!de&&de!==uid;grupos[ligaDaVaga(i)].append(o);if(de&&de===uid)o.selected=true}
  $('as-msg').textContent=vagas?'':'Sem conexão com os outros jogadores: o time não fica reservado.';$('as-ok').disabled=false;
  $('as-form').onsubmit=async e=>{e.preventDefault();
   const i=+$('as-time').value,[nome,...resto]=$('as-nome').value.trim().split(/\s+/),time=times[i];
