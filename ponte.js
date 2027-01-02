@@ -451,7 +451,7 @@
     async use(nome) {
       const c = await ligar();
       if (!c) return null;
-      if (nome === 'user') return { isOwner: async () => false, id: async () => c.uid };
+      if (nome === 'user') return { isOwner: async () => false, id: async () => c.uid, criado: async () => Date.parse((await c.sb.auth.getUser()).data.user?.created_at) || 0 };
       if (nome === 'db') return banco(c);
       return null;
     }

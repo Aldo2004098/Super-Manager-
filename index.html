@@ -143,7 +143,7 @@ td button{padding:0;font-weight:600}
 <button class="acao" id="volta" data-go="aovivo" hidden style="margin:0;background:var(--red)">● Voltar ao jogo ao vivo</button>
 <div class="view" id="v-inicio">
  <section><h2>Informações gerais</h2><dl>
-  <dt>País</dt><dd>🇵🇹 Portugal</dd><dt>Equipe</dt><dd class="js-nome">Davi Fc</dd><dt>Presidente</dt><dd class="js-pres">Davizinho Morais</dd><dt>Grupo</dt><dd>Nenhum</dd><dt>Data de fundação</dt><dd>28/12/2026</dd><dt>Dinheiro</dt><dd class="js-caixa">2.000.000.000 Ω</dd><dt>Patrocínio</dt><dd>Nenhum</dd><dt>Nível</dt><dd class="js-nivel">Nenhum</dd><dt>Pontos no ranking</dt><dd class="js-ranking">0</dd></dl></section>
+  <dt>País</dt><dd>🇵🇹 Portugal</dd><dt>Equipe</dt><dd class="js-nome">Davi Fc</dd><dt>Presidente</dt><dd class="js-pres">Davizinho Morais</dd><dt>Grupo</dt><dd>Nenhum</dd><dt>Data de fundação</dt><dd class="js-fundacao">28/12/2026</dd><dt>Dinheiro</dt><dd class="js-caixa">2.000.000.000 Ω</dd><dt>Patrocínio</dt><dd>Nenhum</dd><dt>Nível</dt><dd class="js-nivel">Nenhum</dd><dt>Pontos no ranking</dt><dd class="js-ranking">0</dd></dl></section>
  <section><h2>Última partida</h2><div id="ultima"><div class="meta">Nenhuma partida ainda.</div></div></section>
  <section id="proxima"><h2>Próxima partida</h2><div class="meta">Liga Portugal · 28/12/2026 18:00</div>
   <div class="score"><div><svg><use href="#daf"/></svg>DAF</div><b>×</b><div><svg><use href="#raf"/></svg>RAF</div></div><div class="meta js-estadio">Estádio Nacional Maria Laene</div></section>
@@ -517,6 +517,15 @@ aplicar();
 let reacoes=ler('sm-reacoes',{});
 if(Array.isArray(reacoes))reacoes=Object.fromEntries(reacoes.map(t=>[t,'👏']));
 const emojis={'❤️':'Amei','👏':'Aplaudir','😯':'Uau','😢':'Triste','😡':'Raiva','😂':'Engraçado'};
+// notícias e anúncios dos outros times, vindos do banco
+let publicas=[],outrosAnuncios=[],publicar=()=>{},contaCriada=0;
+const fundadoEm=()=>jogador?jogador.fundado||contaCriada||Date.now():new Date(2026,11,28).getTime();
+const fundacao=()=>new Date(fundadoEm()).toLocaleDateString('pt-BR');
+const quandoFoi=n=>n[2]||(([d,m,a])=>a?new Date(a,m-1,d).getTime():0)(String(n[0]).split('/'));
+// tudo o que os outros podem ver (pagamento de salários fica de fora)
+const minhasPublicas=()=>[...(am.noticias||[]).filter(n=>/^(🏟|📢|✍|🏆|⭐)/u.test(n[1])).slice(0,20).map(n=>[quandoFoi(n),n[1].includes(clube.nome)?n[1]:`${n[1]} (${clube.nome})`]),
+ ...(jogador?[[fundadoEm(),`Nasce um clube: ${clube.nome} é fundado.`]]:[])];
+function noticia(texto){am.noticias=am.noticias||[];am.noticias.unshift([new Date().toLocaleDateString('pt-BR'),texto,Date.now()]);gravar('sm-amistoso',am);feed();publicar()}
 // guarda uma notícia quando o time muda de nível ou ganha um título
 function anunciar(){
  const hoje=new Date().toLocaleDateString('pt-BR'),nivel=nivelTime(am.pontos||0,am.titulos),titulos=am.titulos||[];
@@ -527,9 +536,11 @@ function anunciar(){
  if(mudou)gravar('sm-amistoso',am)}
 function feed(){
  anunciar();
- const posts=[...(am.noticias||[]),...am.hist.map(t=>['Amistoso',`Fim de jogo: ${t}.`]),
+ document.querySelectorAll('.js-fundacao').forEach(e=>e.textContent=fundacao());
+ const clubes=[...(am.noticias||[]).map(n=>[n[0],n[1],quandoFoi(n)]),...publicas.map(([t,txt])=>[new Date(t).toLocaleDateString('pt-BR'),txt,t])].sort((a,b)=>b[2]-a[2]);
+ const posts=[...clubes,...am.hist.map(t=>['Amistoso',`Fim de jogo: ${t}.`]),
   ['28/12/2026',`A ${LIGAS[minhaLiga].nome} do Super Manager está criada. O ${clube.nome} está dentro!`],
-  ['28/12/2026',`Nasce um clube: ${clube.nome} é fundado.`]];
+  [fundacao(),`Nasce um clube: ${clube.nome} é fundado.`]];
  $('v-feed').replaceChildren(...posts.map(([quando,texto])=>{
   const s=document.createElement('section');s.className='post';
   s.innerHTML='<div class="meta"></div><p></p><div class="total"></div><div class="emojis" hidden></div><div class="acoes"><button></button><button>➤ Compartilhar</button></div>';
@@ -566,7 +577,8 @@ function estadio(){
 $('obra').onclick=e=>{if(!e.target.closest('#ampliar'))return;
  if(!pedindoObra){pedindoObra=true;return estadio()}
  pedindoObra=false;const custo=obra(capacidade+5000);
- if(custo<=caixaTime){caixaTime-=custo;capacidade+=5000;gravar('sm-caixa2',caixaTime);gravar('sm-capacidade',capacidade)}
+ if(custo<=caixaTime){caixaTime-=custo;capacidade+=5000;gravar('sm-caixa2',caixaTime);gravar('sm-capacidade',capacidade);
+  noticia(`🏟️ ${clube.nome} aumentou a capacidade do estádio ${clube.estadio.replace(/^est[aá]dio\s+/i,'')} para ${capacidade/1000} mil.`)}
  estruturas()};
 function estruturas(){
  document.querySelectorAll('.js-caixa').forEach(e=>e.textContent=caixaTime.toLocaleString('pt-BR')+' Ω');
@@ -1186,8 +1198,9 @@ $('m-abas').onclick=e=>{const a=e.target.dataset.aba;if(a){telaAnuncios();abaMer
 function telaAnuncios(){
  const todos=Object.values(elenco).flat();
  $('m-anunciados').replaceChildren(...anuncios().length?anuncios().map(([nome,preco,data])=>{const j=todos.find(x=>x[0]===nome);
-  return linha(nome,`${j[2]} · força ${j[8]??'—'} · ${omega(preco)} · anunciado em ${data}`,botao('Retirar anúncio',()=>{tirarAnuncio(nome);telaAnuncios()}))}):[linha('Nenhum jogador anunciado','Toque no nome de um jogador no Elenco para anunciar.')])}
-const tirarAnuncio=nome=>gravar('sm-anuncios',ler('sm-anuncios',[]).filter(a=>a[0]!==nome));
+  return linha(nome,`${j[2]} · força ${j[8]??'—'} · ${omega(preco)} · anunciado em ${data}`,botao('Retirar anúncio',()=>{tirarAnuncio(nome);telaAnuncios()}))}):[linha('Você não anunciou nenhum jogador','Toque no nome de um jogador no Elenco para anunciar.')],
+  ...outrosAnuncios.map(a=>linha(a.nome,`${a.time} · ${a.pos} · força ${a.forca||'—'} · ${omega(a.preco)} · anunciado em ${a.data}`)))}
+const tirarAnuncio=nome=>{gravar('sm-anuncios',ler('sm-anuncios',[]).filter(a=>a[0]!==nome));publicar()};
 function anuncioNaFicha(j){
  const nome=j[0],caixa=document.createElement('div'),atualAnuncio=anuncios().find(a=>a[0]===nome),status=document.createElement('p');status.setAttribute('role','status');
  if(atualAnuncio){status.textContent=`Anunciado no mercado por ${omega(atualAnuncio[1])}.`;
@@ -1197,7 +1210,7 @@ function anuncioNaFicha(j){
   caixa.append(rotulo,' ',botao('📢 Anunciar no mercado',()=>{
    const v=+preco.value.replace(/\D/g,'');if(!v){status.textContent='Digite o preço.';return}
    gravar('sm-anuncios',[[nome,v,new Date().toLocaleDateString('pt-BR')],...ler('sm-anuncios',[]).filter(a=>a[0]!==nome)]);
-   am.noticias=am.noticias||[];am.noticias.unshift([new Date().toLocaleDateString('pt-BR'),`📢 ${nome} foi anunciado no mercado por ${omega(v)}.`]);gravar('sm-amistoso',am);feed();
+   noticia(`📢 ${clube.nome} anunciou ${nome} no mercado por ${omega(v)}.`);
    telaAnuncios();ficha(j)}),status)}
  $('ficha').insertBefore(caixa,$('fechar'))}
 telaAnuncios();abaMercado('propostas');
@@ -1264,6 +1277,7 @@ function montarTime(e,ficha){
  return {meu,bot,liga:e.liga||minhaLiga,escudo,kit,elenco:eleven,
   // uma estrela para cada título de liga (primeira divisão)
   estrelas:Math.min(20,e.titulos.filter(x=>x==='liga').length),
+  fundacao:meu?fundacao():bot?'28/12/2026':d.fundado?new Date(+d.fundado).toLocaleDateString('pt-BR'):'—',
   nome:texto(e.nome),presidente:meu?(user.nome+' '+user.sobre).trim():bot?'Computador':texto(e.presidente,60),
   pontos:inteiro(e.pontos),nivel:nivelTime(e.pontos,e.titulos),titulos:e.titulos.length,
   torcida:bot?0:f.torcida===undefined?null:inteiro(f.torcida),
@@ -1282,7 +1296,7 @@ function abaInicio(t){
   placar.append(lado(svgMini(t.escudo()),t.nome),no('b',`${inteiro(u.eu)} × ${inteiro(u.ele)}`),lado(svgMini(Array.isArray(u.rival?.cores)?desenho(inteiro(u.rival.escudo),...u.rival.cores.map(corOk)):adv==='RAF'?'<use href="#raf"/>':desenho(1+(i%(escudos.length-1)),...coresBot[i%coresBot.length])),adv));
   ultima.append(no('div','Amistoso · '+texto(u.data,30),'meta'),placar,no('div',texto(u.estadio,60),'meta'))}
  else ultima.append(no('div','Nenhuma partida ainda.','meta'));
- return [quadro('Informações gerais',dados([['País',`${LIGAS[t.liga].bandeira} ${LIGAS[t.liga].pais}`],['Equipe',t.nome],['Presidente',t.presidente],['Grupo','Nenhum'],['Data de fundação','28/12/2026'],['Patrocínio','Nenhum'],['Nível',t.nivel],['Pontos no ranking',t.pontos.toLocaleString('pt-BR')],['Instagram',instaDe(t)]])),
+ return [quadro('Informações gerais',dados([['País',`${LIGAS[t.liga].bandeira} ${LIGAS[t.liga].pais}`],['Equipe',t.nome],['Presidente',t.presidente],['Grupo','Nenhum'],['Data de fundação',t.fundacao],['Patrocínio','Nenhum'],['Nível',t.nivel],['Pontos no ranking',t.pontos.toLocaleString('pt-BR')],['Instagram',instaDe(t)]])),
   ultima,quadro('Próxima partida',no('div','Nenhuma partida agendada no momento.','meta')),
   quadro('Títulos',no('div',t.titulos?String(t.titulos):'Nenhum título ainda.','meta'))]}
 function abaIdentidade(t){
@@ -1360,23 +1374,30 @@ telaRanking();addEventListener('hashchange',telaRanking);
  const [quem,db]=await Promise.all([window.claude.use('user'),window.claude.use('db')]);
  if(!quem||!db)return;
  meuId=await quem.id();if(!meuId)return;
+ contaCriada=await quem.criado?.()||0;
+ if(jogador&&!jogador.fundado&&contaCriada){jogador.fundado=contaCriada;gravar('sm-jogador',jogador)}
  const minha=db.doc('ranking/'+meuId),ficha_=db.doc('perfis/'+meuId);let gravado='',ocupado=false,fichaGravada='';
  bancoTimes=db;
  async function enviar(){
   if(ocupado)return;ocupado=true;
   try{
    const antes=await minha.get(),velho=antes.exists?antes.data():null;
-   const novo={uid:meuId,dono:!jogador,time:clube.nome,presidente:user.nome+' '+user.sobre,pontos:Math.max(am.pontos||0,+velho?.pontos||0),titulos:am.titulos||[],escudo:clube.escudo,c1:clube.c1,c2:clube.c2,c3:clube.c3,estadio:clube.estadio||'',lugares:capacidade,insta:clube.insta||'',liga:minhaLiga};
+   const novo={uid:meuId,dono:!jogador,time:clube.nome,presidente:user.nome+' '+user.sobre,pontos:Math.max(am.pontos||0,+velho?.pontos||0),titulos:am.titulos||[],escudo:clube.escudo,c1:clube.c1,c2:clube.c2,c3:clube.c3,estadio:clube.estadio||'',lugares:capacidade,insta:clube.insta||'',liga:minhaLiga,fundado:fundadoEm(),noticias:minhasPublicas(),
+    anuncios:anuncios().slice(0,30).map(([nome,preco,data])=>{const j=Object.values(elenco).flat().find(x=>x[0]===nome);return {nome,preco,data,pos:j?.[2]||'',forca:j?.[8]||0}})};
    const texto=JSON.stringify(novo);
    if(texto!==gravado&&(!velho||Object.keys(novo).some(k=>JSON.stringify(velho[k])!==JSON.stringify(novo[k]))))await minha.set(novo);
    gravado=texto}catch(e){}
   try{const f=minhaFicha(),txt=JSON.stringify(f);if(txt!==fichaGravada){await ficha_.set(f);fichaGravada=txt}}catch(e){}
   ocupado=false}
  db.collection('vagas').onSnapshot(q=>{reservadas=Object.fromEntries(q.docs.map(d=>[d.id,d.data().uid]));telaRanking()},()=>{});
- db.collection('ranking').onSnapshot(q=>{jogadores=q.docs.map(d=>({...d.data(),uid:d.id}));telaRanking()},()=>{});
+ db.collection('ranking').onSnapshot(q=>{jogadores=q.docs.map(d=>({...d.data(),uid:d.id}));telaRanking();
+  const outros=jogadores.filter(d=>d.uid!==meuId),linhas=v=>Array.isArray(v)?v.slice(0,30):[];
+  publicas=outros.flatMap(d=>linhas(d.noticias).filter(Array.isArray).map(([t,txt])=>[inteiro(t),texto(txt,200)])).sort((a,b)=>b[0]-a[0]).slice(0,100);
+  outrosAnuncios=outros.flatMap(d=>linhas(d.anuncios).filter(Boolean).map(a=>({nome:texto(a.nome),pos:texto(a.pos,12),forca:inteiro(a.forca),preco:inteiro(a.preco),data:texto(a.data,10),time:texto(d.time)})));
+  feed();telaAnuncios()},()=>{});
  for(const [colecao,guardar] of [['convites',v=>convites=v],['respostas',v=>respostas=v]])
   db.collection(colecao).onSnapshot(q=>{guardar(Object.fromEntries(q.docs.map(d=>[d.id,d.data()])));pvpAvisos();pvpTela();pvpRodar()},()=>{});
- enviar();addEventListener('hashchange',enviar);setInterval(enviar,6e4);
+ publicar=enviar;enviar();addEventListener('hashchange',enviar);setInterval(enviar,6e4);
 })().catch(()=>{});
 // amistoso entre duas pessoas: o convite fica no banco e os dois veem o mesmo placar
 let convites={},respostas={},buscandoRival=false;
@@ -1479,7 +1500,7 @@ if(jogador)$('proxima').hidden=true;
     for(const id in dono)if(dono[id]===uid&&id!=='t'+i)await db.doc('vagas/'+id).delete()}catch(erro){}}
   for(const k of Object.keys(localStorage))if(k.startsWith('sm-'))localStorage.removeItem(k);
   const n=escudos.length-1,cores=[['#b3122b','#fff','#111'],['#0b4ea2','#fff','#f2c200'],['#c8102e','#f2c200','#111'],['#0a7a3b','#fff','#111'],['#111111','#f2c200','#fff'],['#5b2a86','#fff','#111'],['#e8720c','#111','#fff'],['#0e8c8c','#fff','#111']][i%8];
-  gravar('sm-jogador',{i,time});
+  gravar('sm-jogador',{i,time,fundado:Date.now()});
   gravar('sm-clube',{...padrao,nome:time,estadio:'Estádio '+time,insta:'',escudo:1+(i%n),c1:cores[0],c2:cores[1],c3:cores[2]});
   gravar('sm-user',{nome,sobre:resto.join(' '),nasc:''});
   gravar('sm-caixa2',2e6);for(const k of ['sm-bonus900','sm-amostra25','sm-forma100'])gravar(k,true);
